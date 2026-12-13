@@ -152,10 +152,18 @@ int main(int argc, char *argv[])
 
 	while (appletMainLoop())
 	{
-		unsigned int	n;
+		ssize_t			n;
 		packet			new_device_state;
 
 		n = recvfrom(socket_fd, &new_device_state, sizeof(packet), MSG_WAITALL, (struct sockaddr *)&cliaddr, &len);
+		if (n < 0)
+		{
+			if (errno == EINTR)
+				continue ;
+			break ;
+		}
+		if (n == 0)
+			continue ;
 
 		// if (new_device_state.magic_number != MAGIC_NUMBER)
 		// 	print_to_file(arq, "magic number error - %d\n", new_device_state.magic_number);
@@ -178,10 +186,8 @@ int main(int argc, char *argv[])
 		// 	);
 		// }
 
-		n = apply_device_state(n, new_device_state);
-
-		if (n != 0)
-			break ;
+		if (apply_device_state((int)n, new_device_state) != 0)
+			continue ;
 
 
 		// if (new_device_state == HidDebugPadButton_A)
