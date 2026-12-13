@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" width="900" height="420" role="img" aria-labelledby="t d">
+  <title id="t">Sys-PadLink architecture</title>
+  <desc id="d">A Nintendo 3DS sends a discovery broadcast to a Nintendo Switch, the Switch replies with its address, and the 3DS then streams controller input over UDP to a sysmodule that exposes a virtual Pro Controller.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="898" height="418" rx="16" fill="#ffffff" stroke="#d0d7de" stroke-width="2"/>
+  <text x="450" y="42" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" font-weight="700" fill="#1f2328">Sys-PadLink: use a 3DS as a Switch controller</text>
+  <rect x="40" y="80" width="260" height="250" rx="12" fill="#e8f1ff" stroke="#2f6fdb" stroke-width="2"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" fill="#1f2328">
+    <text x="60" y="115" font-size="19" font-weight="700">Nintendo 3DS</text>
+    <text x="60" y="138" font-size="13" fill="#57606a">padlink.3dsx (homebrew)</text>
+    <text x="60" y="185" font-size="14">• Reads buttons + Circle Pad</text>
+    <text x="60" y="212" font-size="14">• Finds the Switch by broadcast</text>
+    <text x="60" y="239" font-size="14">• Sends UDP input packets</text>
+    <text x="60" y="280" font-size="12.5" fill="#57606a">Fallback address:</text>
+    <text x="60" y="299" font-size="12.5" fill="#57606a">sdmc:/3ds/padlink.ini</text>
+  </g>
+  <rect x="600" y="80" width="260" height="250" rx="12" fill="#fdecea" stroke="#d93a3a" stroke-width="2"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" fill="#1f2328">
+    <text x="620" y="115" font-size="19" font-weight="700">Nintendo Switch</text>
+    <text x="620" y="138" font-size="13" fill="#57606a">sys-padlink sysmodule (boot2)</text>
+    <text x="620" y="185" font-size="14">• Listens on UDP port 6000</text>
+    <text x="620" y="212" font-size="14">• Answers the discovery call</text>
+    <text x="620" y="239" font-size="14">• Applies input to a virtual</text>
+    <text x="620" y="258" font-size="14">  Pro Controller (hiddbg)</text>
+    <text x="620" y="299" font-size="12.5" fill="#57606a">Runs under Atmosphère CFW</text>
+  </g>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">
+    <text x="450" y="134" font-size="13.5" font-weight="600" fill="#1f2328">1  Discovery broadcast</text>
+    <line x1="308" y1="150" x2="592" y2="150" stroke="#57606a" stroke-width="2.5" marker-end="url(#arr)"/>
+    <text x="450" y="170" font-size="11.5" fill="#57606a">“DISCOVER_SERVER” · UDP :6000</text>
+    <text x="450" y="205" font-size="13.5" font-weight="600" fill="#1f2328">2  Reply reveals the Switch IP</text>
+    <line x1="592" y1="221" x2="308" y2="221" stroke="#57606a" stroke-width="2.5" marker-end="url(#arr)"/>
+    <text x="450" y="241" font-size="11.5" fill="#57606a">“Sinal recebido!” · exact match only</text>
+    <text x="450" y="283" font-size="13.5" font-weight="600" fill="#1f2328">3  Controller input</text>
+    <line x1="308" y1="299" x2="592" y2="299" stroke="#57606a" stroke-width="2.5" marker-end="url(#arr)"/>
+    <text x="450" y="319" font-size="11.5" fill="#57606a">25-byte UDP packet · buttons + left stick</text>
+  </g>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle" fill="#57606a">
+    <text x="450" y="366" font-size="12.5">If discovery gets no valid reply within 2 seconds, the 3DS uses the IP from padlink.ini.</text>
+    <text x="450" y="389" font-size="12.5">Experimental: not yet tested on real hardware.</text>
+  </g>
+</svg>
