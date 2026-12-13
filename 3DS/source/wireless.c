@@ -29,7 +29,6 @@ char *discover_server_ip(void)
 {
 	static char			server_ip[INET_ADDRSTRLEN];
 	int					sock;
-	int					broadcast = 1;
 	int					poll_ret;
 	int					remaining;
 	ssize_t				n;
@@ -47,11 +46,6 @@ char *discover_server_ip(void)
 	sock = socket(AF_INET, SOCK_DGRAM, 0);
 	if (sock < 0)
 		return (NULL);
-	if (setsockopt(sock, SOL_SOCKET, SO_BROADCAST, &broadcast, sizeof(broadcast)) < 0)
-	{
-		close(sock);
-		return (NULL);
-	}
 	memset(&local_addr, 0, sizeof(local_addr));
 	local_addr.sin_family = AF_INET;
 	local_addr.sin_port = htons(PORT);
