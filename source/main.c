@@ -64,6 +64,71 @@ FILE		*arq = NULL;
 //                     functions                     //
 //----------------------------------------------------------------------------//
 
+static void send_diagnostic_reply(const char *message)
+{
+	sendto(socket_fd, message, strlen(message), 0,
+		(struct sockaddr *)&cliaddr, sizeof(cliaddr));
+}
+
+/*
+ * Diagnostic commands are text datagrams reserved for direct PC-to-Switch
+ * testing. They do not change the normal 25-byte 3DS input protocol.
+ */
+static bool handle_diagnostic_command(const u8 *data, ssize_t size)
+{
+	packet test_state = {0};
+	bool attached = false;
+	Result attached_rc;
+	Result state_rc;
+	char response[128];
+
+	if (size == (ssize_t)(sizeof("PADLINK_STATUS") - 1)
+		&& memcmp(data, "PADLINK_STATUS", sizeof("PADLINK_STATUS") - 1) == 0)
+	{
+		attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
+			session_id, controller_handle, &attached);
+		snprintf(response, sizeof(response),
+			"PADLINK_STATUS attached=%u attach_rc=0x%08X",
+			attached ? 1U : 0U, (unsigned int)attached_rc);
+		send_diagnostic_reply(response);
+		return true;
+	}
+
+	if (size == (ssize_t)(sizeof("PADLINK_TEST_B") - 1)
+		&& memcmp(data, "PADLINK_TEST_B", sizeof("PADLINK_TEST_B") - 1) == 0)
+	{
+		attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
+			session_id, controller_handle, &attached);
+		test_state.magic_number = MAGIC_NUMBER;
+		test_state.packet_size = sizeof(packet);
+		test_state.packet_type = HAS_BUTTONS;
+		test_state.payload.keys = HidNpadButton_B;
+		state_rc = apply_device_state(sizeof(packet), test_state);
+		snprintf(response, sizeof(response),
+			"PADLINK_TEST_B attached=%u attach_rc=0x%08X set_rc=0x%08X",
+			attached ? 1U : 0U, (unsigned int)attached_rc,
+			(unsigned int)state_rc);
+		send_diagnostic_reply(response);
+		return true;
+	}
+
+	if (size == (ssize_t)(sizeof("PADLINK_RELEASE") - 1)
+		&& memcmp(data, "PADLINK_RELEASE", sizeof("PADLINK_RELEASE") - 1) == 0)
+	{
+		test_state.magic_number = MAGIC_NUMBER;
+		test_state.packet_size = sizeof(packet);
+		test_state.packet_type = HAS_BUTTONS;
+		test_state.payload.keys = 0;
+		state_rc = apply_device_state(sizeof(packet), test_state);
+		snprintf(response, sizeof(response),
+			"PADLINK_RELEASE set_rc=0x%08X", (unsigned int)state_rc);
+		send_diagnostic_reply(response);
+		return true;
+	}
+
+	return false;
+}
+
 void __libnx_initheap(void)
 {
 	static u8 inner_heap[INNER_HEAP_SIZE];
@@ -153,9 +218,11 @@ int main(int argc, char *argv[])
 	while (appletMainLoop())
 	{
 		ssize_t			n;
+		u8				receive_buffer[64];
 		packet			new_device_state;
 
-		n = recvfrom(socket_fd, &new_device_state, sizeof(packet), 0, (struct sockaddr *)&cliaddr, &len);
+		n = recvfrom(socket_fd, receive_buffer, sizeof(receive_buffer), 0,
+			(struct sockaddr *)&cliaddr, &len);
 		if (n < 0)
 		{
 			if (errno == EINTR)
@@ -164,6 +231,13 @@ int main(int argc, char *argv[])
 		}
 		if (n == 0)
 			continue ;
+
+		if (handle_diagnostic_command(receive_buffer, n))
+			continue ;
+
+		if (n != (ssize_t)sizeof(packet))
+			continue ;
+		memcpy(&new_device_state, receive_buffer, sizeof(packet));
 
 		if (n == (ssize_t)(sizeof("DISCOVER_SERVER") - 1)
 			&& memcmp(&new_device_state, "DISCOVER_SERVER", sizeof("DISCOVER_SERVER") - 1) == 0)
