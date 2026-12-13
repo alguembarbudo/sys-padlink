@@ -155,7 +155,7 @@ int main(int argc, char *argv[])
 		ssize_t			n;
 		packet			new_device_state;
 
-		n = recvfrom(socket_fd, &new_device_state, sizeof(packet), MSG_WAITALL, (struct sockaddr *)&cliaddr, &len);
+		n = recvfrom(socket_fd, &new_device_state, sizeof(packet), 0, (struct sockaddr *)&cliaddr, &len);
 		if (n < 0)
 		{
 			if (errno == EINTR)
