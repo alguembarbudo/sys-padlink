@@ -87,14 +87,6 @@ int main(void)
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
-	// Aqui lê o arquivo padlink.ini e seta as configurações
-	// O IP de quem vai receber os inputs está aqui
-	// if ((server_ip = readSettings()) == NULL)
-	// {
-	// 	// hang("Could not read padlink.ini!");
-	// 	goto exit;
-	// }
-	// Por enquanto não funcionou, então vamos setar manualmente
 	server_ip = discover_server_ip();
 	if (server_ip == NULL)
 		server_ip = readSettings();
@@ -190,10 +182,6 @@ int main(void)
 	// Daqui para baixo para tudo e fecha
 	SOCU_ShutdownSockets();
 	fsExit();
-
-	// Isso fecha alguma coisa relacionada a leitura de arquivo
-	// svcCloseHandle(fileHandle);
-	// fsExit();
 
 	gfxExit();
 	acExit();
