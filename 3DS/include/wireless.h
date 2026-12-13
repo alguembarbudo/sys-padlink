@@ -29,6 +29,6 @@ extern struct sockaddr_in	server_addr;
 int		open_socket(int port);
 char	*discover_server_ip(void);
 // int		send_keys(int sock, const char *server_ip, circlePosition pad);
-void	send_input(int socket_fd, char *server_ip, packet packet_input);
+ssize_t	send_input(int socket_fd, char *server_ip, packet packet_input);
 
 #endif
