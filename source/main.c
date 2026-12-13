@@ -235,12 +235,8 @@ int main(int argc, char *argv[])
 		if (handle_diagnostic_command(receive_buffer, n))
 			continue ;
 
-		if (n != (ssize_t)sizeof(packet))
-			continue ;
-		memcpy(&new_device_state, receive_buffer, sizeof(packet));
-
 		if (n == (ssize_t)(sizeof("DISCOVER_SERVER") - 1)
-			&& memcmp(&new_device_state, "DISCOVER_SERVER", sizeof("DISCOVER_SERVER") - 1) == 0)
+			&& memcmp(receive_buffer, "DISCOVER_SERVER", sizeof("DISCOVER_SERVER") - 1) == 0)
 		{
 			static const char	discovery_response[] = "Sinal recebido!";
 
@@ -248,6 +244,10 @@ int main(int argc, char *argv[])
 				0, (struct sockaddr *)&cliaddr, len);
 			continue ;
 		}
+
+		if (n != (ssize_t)sizeof(packet))
+			continue ;
+		memcpy(&new_device_state, receive_buffer, sizeof(packet));
 
 		// if (new_device_state.magic_number != MAGIC_NUMBER)
 		// 	print_to_file(arq, "magic number error - %d\n", new_device_state.magic_number);
