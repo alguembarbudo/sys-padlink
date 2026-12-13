@@ -70,14 +70,14 @@ Result	apply_device_state(int packet_size, packet new_device_state)
 
 	if (new_device_state.packet_type & HAS_RIGHT_ANALOG)
 	{
-		controller_state.analog_stick_r.x = new_device_state.payload.analog_left_x;
-		controller_state.analog_stick_r.y = new_device_state.payload.analog_left_y;
+		controller_state.analog_stick_r.x = new_device_state.payload.analog_right_x;
+		controller_state.analog_stick_r.y = new_device_state.payload.analog_right_y;
 	}
 
 	if (new_device_state.packet_type & HAS_LEFT_ANALOG)
 	{
-		controller_state.analog_stick_l.x = new_device_state.payload.analog_right_x;
-		controller_state.analog_stick_l.y = new_device_state.payload.analog_right_y;
+		controller_state.analog_stick_l.x = new_device_state.payload.analog_left_x;
+		controller_state.analog_stick_l.y = new_device_state.payload.analog_left_y;
 	}
 
 	rc = hiddbgSetHdlsState(controller_handle, &controller_state);

@@ -9,10 +9,10 @@ payload	transform_input_for_switch(u32 keys, circlePosition circle_pad)
 {
 	payload	transformed_input;
 
-	transformed_input.analog_right_x = map(circle_pad.dx, -156, 156, -32767, 32767);
-	transformed_input.analog_right_y = map(circle_pad.dy, -156, 156, -32767, 32767);
-	transformed_input.analog_left_x = 0;
-	transformed_input.analog_left_y = 0;
+	transformed_input.analog_left_x = map(circle_pad.dx, -156, 156, -32767, 32767);
+	transformed_input.analog_left_y = map(circle_pad.dy, -156, 156, -32767, 32767);
+	transformed_input.analog_right_x = 0;
+	transformed_input.analog_right_y = 0;
 
 	transformed_input.keys  = SW_BUTTON_A(keys & KEY_A);
 	transformed_input.keys |= SW_BUTTON_B(keys & KEY_B);
