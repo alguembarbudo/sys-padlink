@@ -31,13 +31,17 @@ char *discover_server_ip(void)
 	int					sock;
 	int					broadcast = 1;
 	int					poll_ret;
+	int					remaining;
 	ssize_t				n;
+	u64					start_time;
+	u64					elapsed;
 	struct sockaddr_in	broadcast_addr;
 	struct sockaddr_in	local_addr;
 	struct sockaddr_in	recv_addr;
 	socklen_t			addr_len;
 	struct pollfd		pfd;
 	char				message[] = "DISCOVER_SERVER";
+	static const char	response[] = "Sinal recebido!";
 	char				recv_buf[64];
 
 	sock = socket(AF_INET, SOCK_DGRAM, 0);
@@ -69,24 +73,47 @@ char *discover_server_ip(void)
 	}
 	pfd.fd = sock;
 	pfd.events = POLLIN;
-	pfd.revents = 0;
-	poll_ret = poll(&pfd, 1, 2000);
-	if (poll_ret <= 0 || (pfd.revents & POLLIN) == 0)
+	start_time = osGetTime();
+	while (1)
 	{
-		close(sock);
-		return (NULL);
+		elapsed = osGetTime() - start_time;
+		if (elapsed >= 2000)
+			break ;
+		remaining = 2000 - (int)elapsed;
+		pfd.revents = 0;
+		poll_ret = poll(&pfd, 1, remaining);
+		if (poll_ret < 0)
+		{
+			if (errno == EINTR)
+				continue ;
+			break ;
+		}
+		if (poll_ret == 0)
+			break ;
+		if ((pfd.revents & POLLIN) == 0)
+			continue ;
+		memset(&recv_addr, 0, sizeof(recv_addr));
+		addr_len = sizeof(recv_addr);
+		n = recvfrom(sock, recv_buf, sizeof(recv_buf), 0,
+			(struct sockaddr *)&recv_addr, &addr_len);
+		if (n < 0)
+		{
+			if (errno == EINTR)
+				continue ;
+			break ;
+		}
+		if (n != (ssize_t)(sizeof(response) - 1)
+			|| memcmp(recv_buf, response, sizeof(response) - 1) != 0)
+			continue ;
+		if (inet_ntop(AF_INET, &recv_addr.sin_addr, server_ip, sizeof(server_ip)) != NULL)
+		{
+			close(sock);
+			return (server_ip);
+		}
+		break ;
 	}
-	memset(&recv_addr, 0, sizeof(recv_addr));
-	addr_len = sizeof(recv_addr);
-	n = recvfrom(sock, recv_buf, sizeof(recv_buf) - 1, 0,
-		(struct sockaddr *)&recv_addr, &addr_len);
 	close(sock);
-	if (n < 0)
-		return (NULL);
-	recv_buf[n] = '\0';
-	if (inet_ntop(AF_INET, &recv_addr.sin_addr, server_ip, sizeof(server_ip)) == NULL)
-		return (NULL);
-	return (server_ip);
+	return (NULL);
 }
 
 void	send_input(int socket_fd, char *server_ip, packet packet_input)
