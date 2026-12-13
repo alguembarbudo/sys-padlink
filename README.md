@@ -2,6 +2,8 @@
 
 Sys-PadLink is an experimental project that allows a Nintendo 3DS to provide controller input to a Nintendo Switch through a Switch sysmodule.
 
+![Sys-PadLink architecture](docs/architecture.svg)
+
 ## Build from source
 
 Build the Switch sysmodule from the repository root:
@@ -52,7 +54,7 @@ We welcome contributions to Sys-PadLink. For ideas, suggestions, or bug reports,
 
 ## License
 
-This project is licensed under the GNU General Public License v3.0 (GPL-3.0). See the [LICENSE](https://github.com/DanielSurf10/sys-padlink/blob/main/LICENSE) file for more details.
+This project is licensed under the GNU General Public License v3.0 (GPL-3.0). See the [LICENSE](https://github.com/alguembarbudo/sys-padlink/blob/main/LICENSE) file for more details.
 
 ## Acknowledgements
 
