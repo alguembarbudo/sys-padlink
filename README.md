@@ -1,34 +1,54 @@
 # Sys-PadLink
 
-Sys-PadLink is a sysmodule for the Nintendo Switch that allows you to use inputs from a Nintendo 3DS as a Pro Controller for the Nintendo Switch.
+Sys-PadLink is an experimental project that allows a Nintendo 3DS to provide controller input to a Nintendo Switch through a Switch sysmodule.
 
-## Features
+## Build from source
 
-- Use your Nintendo 3DS as a Pro Controller for the Nintendo Switch
-- Seamless integration with the Nintendo Switch system
-- Low latency input for a smooth gaming experience
+Build the Switch sysmodule from the repository root:
 
-## Installation
+```sh
+make
+```
 
-1. Download the latest release of Sys-PadLink from the [releases page](https://github.com/DanielSurf10/sys-padlink/releases).
-2. Extract the contents of the zip file to the root of your SD card.
-3. Insert the SD card into your Nintendo Switch.
-4. Reboot your Nintendo Switch into custom firmware (CFW).
-5. Sys-PadLink should now be installed and ready to use.
+The root Makefile detects `sys-padlink.json` and builds the ExeFS package `sys-padlink.nsp`.
+
+Build the Nintendo 3DS client from the `3DS/` directory:
+
+```sh
+cd 3DS
+make
+```
+
+The 3DS Makefile builds `padlink.3dsx` (and `padlink.smdh` metadata).
+
+## Install the Switch sysmodule
+
+1. Create the directory `atmosphere/contents/430000000000ACDB/exefs/` on the Switch SD card.
+2. Copy the built `sys-padlink.nsp` to that directory and name it `exefs.nsp`.
+3. Create the directory `atmosphere/contents/430000000000ACDB/flags/`.
+4. Create an empty file named `boot2.flag` inside the `flags/` directory:
+   `atmosphere/contents/430000000000ACDB/flags/boot2.flag`.
+5. Reboot the Switch into Atmosphère. The sysmodule is started by Atmosphère; it is not launched from the Homebrew Menu.
 
 ## Usage
 
-1. Turn on your Nintendo Switch and ensure it is running custom firmware (CFW).
-2. Launch the Sys-PadLink sysmodule from the homebrew menu.
-3. Turn on your Nintendo 3DS and connect it to the same network as your Nintendo Switch.
-4. Open the Sys-PadLink application on your Nintendo 3DS.
-5. If automatic discovery does not find the Switch, create `sdmc:/3ds/padlink.ini` with the Switch IPv4 address on its first line.
-6. Follow the on-screen instructions to pair your 3DS with your Switch.
-7. Once paired, you can start using your 3DS as a Pro Controller for your Nintendo Switch.
+1. Make sure the Switch and 3DS are connected to the same local Wi-Fi network.
+2. Boot the Switch with the sysmodule installed and enabled.
+3. Launch `padlink.3dsx` on the Nintendo 3DS.
+4. The 3DS client broadcasts a discovery request and uses the Switch's response to determine its IPv4 address.
+5. If automatic discovery does not find the Switch, create `sdmc:/3ds/padlink.ini` on the 3DS SD card. Put the Switch IPv4 address on the first line of this file. The client uses this address as a fallback.
+
+There is no on-screen pairing process or pairing screen.
+
+## Status
+
+- Experimental project; functionality has not been tested on physical Switch or 3DS hardware.
+- The virtual controller is created when the Switch sysmodule boots.
+- C-Stick, touch input, and gyroscope input are not supported.
 
 ## Contributing
 
-We welcome contributions to Sys-PadLink! If you have any ideas, suggestions, or bug reports, please open an issue or submit a pull request on our [GitHub repository](https://github.com/DanielSurf10/sys-padlink).
+We welcome contributions to Sys-PadLink. For ideas, suggestions, or bug reports, please open an issue or submit a pull request on the [upstream GitHub repository](https://github.com/DanielSurf10/sys-padlink).
 
 ## License
 
