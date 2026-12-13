@@ -270,8 +270,18 @@ int main(int argc, char *argv[])
 		// 	);
 		// }
 
-		if (apply_device_state((int)n, new_device_state) != 0)
-			continue ;
+		{
+			int apply_result = (int)apply_device_state((int)n, new_device_state);
+			char response[128];
+
+			snprintf(response, sizeof(response),
+				"PADLINK_INPUT rc=0x%08X keys=0x%08X",
+				(unsigned int)apply_result,
+				(unsigned int)new_device_state.payload.keys);
+			send_diagnostic_reply(response);
+			if (apply_result != 0)
+				continue ;
+		}
 
 
 		// if (new_device_state == HidDebugPadButton_A)
