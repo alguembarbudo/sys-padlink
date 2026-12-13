@@ -9,23 +9,29 @@
 #include "wireless.h"
 #include "protocol.h"
 
-// Le o ip do arquivo padlink.ini
-// char	*readSettings(void)
-// {
-// 	FILE *file;
-// 	static char server_ip[16];
-//
-// 	file = fopen("padlink.ini", "r");
-// 	if (file == NULL)
-// 		return NULL;
-// 	if (fgets(server_ip, 16, file) != NULL)
-// 	{
-// 		// Remove newline character if present
-// 		server_ip[strcspn(server_ip, "\n")] = '\0';
-// 	}
-// 	fclose(file);
-// 	return server_ip;
-// }
+// Read and validate the server IPv4 address from the SD card.
+static char *readSettings(void)
+{
+	FILE		*file;
+	static char	server_ip[INET_ADDRSTRLEN];
+	char		*newline;
+
+	file = fopen("sdmc:/3ds/padlink.ini", "r");
+	if (file == NULL)
+		return NULL;
+	if (fgets(server_ip, sizeof(server_ip), file) == NULL)
+	{
+		fclose(file);
+		return NULL;
+	}
+	fclose(file);
+	newline = strpbrk(server_ip, "\r\n");
+	if (newline != NULL)
+		*newline = '\0';
+	if (inet_pton(AF_INET, server_ip, &(struct in_addr){0}) != 1)
+		return NULL;
+	return server_ip;
+}
 
 int main(void)
 {
@@ -43,7 +49,7 @@ int main(void)
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
-	// fsInit();
+	fsInit();
 
 	clearScreen();
 	drawString(10, 10, "Initialising SOC...");
@@ -90,7 +96,18 @@ int main(void)
 	// }
 	// Por enquanto não funcionou, então vamos setar manualmente
 	server_ip = discover_server_ip();
-	goto exit;
+	if (server_ip == NULL)
+		server_ip = readSettings();
+	if (server_ip == NULL)
+	{
+		clearScreen();
+		drawString(10, 10, "Server not found.");
+		drawString(10, 20, "Set an IPv4 address in sdmc:/3ds/padlink.ini.");
+		gfxFlushBuffers();
+		gfxSwapBuffers();
+		svcSleepThread(3000000000LL);
+		goto exit;
+	}
 
 	clearScreen();
 	// drawString(10, 10, "Connecting to %s on port %d...", settings.IPString, settings.port);
@@ -99,6 +116,8 @@ int main(void)
 
 	// Aqui abre o socket na porta 6000
 	socket_fd = open_socket(6000);
+	if (socket_fd < 0)
+		goto exit;
 
 	// Aqui manda para o cliente que quer se conectar
 	// sendConnectionRequest();
@@ -170,6 +189,7 @@ int main(void)
 
 	// Daqui para baixo para tudo e fecha
 	SOCU_ShutdownSockets();
+	fsExit();
 
 	// Isso fecha alguma coisa relacionada a leitura de arquivo
 	// svcCloseHandle(fileHandle);
