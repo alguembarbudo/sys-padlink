@@ -23,8 +23,8 @@ The 3DS Makefile builds `padlink.3dsx` (and `padlink.smdh` metadata).
 
 ## Install the Switch sysmodule
 
-1. Create the directory `atmosphere/contents/430000000000ACDB/exefs/` on the Switch SD card.
-2. Copy the built `sys-padlink.nsp` to that directory and name it `exefs.nsp`.
+1. Create the directory `atmosphere/contents/430000000000ACDB/` on the Switch SD card.
+2. Copy the built `sys-padlink.nsp` to that directory as `exefs.nsp`.
 3. Create the directory `atmosphere/contents/430000000000ACDB/flags/`.
 4. Create an empty file named `boot2.flag` inside the `flags/` directory:
    `atmosphere/contents/430000000000ACDB/flags/boot2.flag`.
