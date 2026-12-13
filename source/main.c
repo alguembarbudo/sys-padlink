@@ -165,6 +165,16 @@ int main(int argc, char *argv[])
 		if (n == 0)
 			continue ;
 
+		if (n == (ssize_t)(sizeof("DISCOVER_SERVER") - 1)
+			&& memcmp(&new_device_state, "DISCOVER_SERVER", sizeof("DISCOVER_SERVER") - 1) == 0)
+		{
+			static const char	discovery_response[] = "Sinal recebido!";
+
+			sendto(socket_fd, discovery_response, sizeof(discovery_response) - 1,
+				0, (struct sockaddr *)&cliaddr, len);
+			continue ;
+		}
+
 		// if (new_device_state.magic_number != MAGIC_NUMBER)
 		// 	print_to_file(arq, "magic number error - %d\n", new_device_state.magic_number);
 		// else if (new_device_state.packet_size != n)
