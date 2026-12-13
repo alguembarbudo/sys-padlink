@@ -35,8 +35,12 @@ static char *readSettings(void)
 
 int main(void)
 {
-	char	*server_ip = NULL;
-	int		backlight_disabled = 0;
+	char		*server_ip = NULL;
+	u32		frame_counter = 0;
+	u32		tx_count = 0;
+	u32		rx_count = 0;
+	char		last_ack[96] = "Waiting for Switch";
+	char		receive_buffer[128];
 
 	acInit();
 	gfxInitDefault();
@@ -57,8 +61,22 @@ int main(void)
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
-	// Aqui inicializa o serviço do socket
-	socInit((u32 *)memalign(0x1000, 0x100000), 0x100000);
+	// Initialise SOC with a page-aligned context buffer.
+	{
+		u32 *soc_buffer = (u32 *)memalign(0x1000, 0x100000);
+
+		if (soc_buffer == NULL || R_FAILED(socInit(soc_buffer, 0x100000)))
+		{
+			free(soc_buffer);
+			clearScreen();
+			drawString(10, 10, "SOC initialisation failed.");
+			drawString(10, 30, "Press START + SELECT to exit.");
+			gfxFlushBuffers();
+			gfxSwapBuffers();
+			svcSleepThread(2000000000LL);
+			goto exit;
+		}
+	}
 
 	while (aptMainLoop()) /* Wait for WiFi; break when WiFiStatus is truthy */
 	{
@@ -107,20 +125,27 @@ int main(void)
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
-	// Aqui abre o socket na porta 6000
-	socket_fd = open_socket(6000);
+	// Bind the local client socket to the same UDP port used by the protocol.
+	socket_fd = open_socket(PORT);
 	if (socket_fd < 0)
+	{
+		clearScreen();
+		drawString(10, 10, "Could not bind UDP port %d.", PORT);
+		drawString(10, 30, "Error: %d", errno);
+		drawString(10, 50, "Press START + SELECT to exit.");
+		gfxFlushBuffers();
+		gfxSwapBuffers();
+		svcSleepThread(2000000000LL);
 		goto exit;
-
-	// Aqui manda para o cliente que quer se conectar
-	// sendConnectionRequest();
+	}
 
 	clearScreen();
+	drawString(10, 10, "PADLINK / AZAHAR CLIENT");
+	drawString(10, 30, "Switch: %s", server_ip);
+	drawString(10, 50, "Waiting for input...");
+	drawString(10, 70, "START + SELECT: exit");
 	gfxFlushBuffers();
 	gfxSwapBuffers();
-
-	disableBacklight();
-	backlight_disabled = 1;
 
 	// Sleep for 2 seconds
 	// svcSleepThread(2000000000LL);
@@ -128,6 +153,8 @@ int main(void)
 	while (aptMainLoop())
 	{
 		u32				keys;
+		ssize_t			send_result;
+		ssize_t			receive_result;
 		// touchPosition	touch;
 		circlePosition	circlePad;
 		// circlePosition	cStick;
@@ -135,21 +162,9 @@ int main(void)
 		packet			packet_input;
 
 		hidScanInput();
-		// irrstScanInput();
-
 		keys = hidKeysHeld();
 		hidCircleRead(&circlePad);
-		// hidCstickRead(&cStick);
-		// touchRead(&touch);
 
-		// clearScreen();
-		// drawString(10, 10, "socket %d", socket_fd);
-		// drawString(10, 20, "circlePad: %i %i", circlePad.dx, circlePad.dy);
-		// drawString(10, 50, "Press Start and Select to exit.");
-
-		// Aqui manda os inputs para o cliente
-		// sendKeys(keys, circlePad, touch, cStick);
-		// send_keys(socket_fd, IP, circlePad);
 		packet_payload_input = transform_input_for_switch(keys, circlePad);
 
 		packet_input.magic_number = MAGIC_NUMBER;
@@ -157,22 +172,51 @@ int main(void)
 		packet_input.packet_type = HAS_BUTTONS | HAS_LEFT_ANALOG;
 		packet_input.payload = packet_payload_input;
 
-		send_input(socket_fd, server_ip, packet_input);
+		send_result = send_input(socket_fd, server_ip, packet_input);
+		if (send_result == (ssize_t)sizeof(packet_input))
+		{
+			tx_count++;
+		}
+		else
+		{
+			snprintf(last_ack, sizeof(last_ack), "UDP send error: %d", errno);
+		}
 
-		//receiveBuffer(sizeof(struct packet));
+		receive_result = recvfrom(socket_fd, receive_buffer,
+			sizeof(receive_buffer) - 1, MSG_DONTWAIT, NULL, NULL);
+		if (receive_result > 0)
+		{
+			receive_buffer[receive_result] = '\0';
+			snprintf(last_ack, sizeof(last_ack), "%s", receive_buffer);
+			rx_count++;
+		}
+		else if (receive_result < 0 && errno != EWOULDBLOCK && errno != EINTR)
+		{
+			snprintf(last_ack, sizeof(last_ack), "UDP receive error: %d", errno);
+		}
+
+		if ((frame_counter++ % 15) == 0)
+		{
+			clearScreen();
+			drawString(8, 8, "PADLINK / AZAHAR CLIENT");
+			drawString(8, 28, "Switch: %s", server_ip);
+			drawString(8, 44, "TX: %u   RX: %u", (unsigned int)tx_count,
+				(unsigned int)rx_count);
+			drawString(8, 60, "KEYS: %08X", (unsigned int)keys);
+			drawString(8, 76, "PAD: %d %d", circlePad.dx, circlePad.dy);
+			drawString(8, 92, "%s", last_ack);
+			drawString(8, 112, "START + SELECT: exit");
+			gfxFlushBuffers();
+			gfxSwapBuffers();
+		}
 
 		if ((keys & KEY_START) && (keys & KEY_SELECT))
 			break ;
 
-		gfxFlushBuffers();
 		gspWaitForVBlank();
-		gfxSwapBuffers();
 	}
 
 	exit:
-
-	if (backlight_disabled)
-		enableBacklight();
 
 // 	packet	packet_input;
 // 	packet_input.magic_number = 0;
