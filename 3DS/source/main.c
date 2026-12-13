@@ -36,6 +36,7 @@ static char *readSettings(void)
 int main(void)
 {
 	char	*server_ip = NULL;
+	int		backlight_disabled = 0;
 
 	acInit();
 	gfxInitDefault();
@@ -102,7 +103,6 @@ int main(void)
 	}
 
 	clearScreen();
-	// drawString(10, 10, "Connecting to %s on port %d...", settings.IPString, settings.port);
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
@@ -119,6 +119,7 @@ int main(void)
 	gfxSwapBuffers();
 
 	disableBacklight();
+	backlight_disabled = 1;
 
 	// Sleep for 2 seconds
 	// svcSleepThread(2000000000LL);
@@ -167,17 +168,10 @@ int main(void)
 		gfxSwapBuffers();
 	}
 
-	exit:
+exit:
 
-	// enableBacklight();
-
-// 	packet	packet_input;
-// 	packet_input.magic_number = 0;
-// 	packet_input.packet_size = sizeof(packet);
-// 	packet_input.packet_type = HAS_BUTTONS | HAS_LEFT_ANALOG;
-// 	memset(&packet_input.payload, 0, sizeof(payload));
-//
-// 	send_input(socket_fd, server_ip, packet_input);
+	if (backlight_disabled)
+		enableBacklight();
 
 	// Daqui para baixo para tudo e fecha
 	SOCU_ShutdownSockets();
