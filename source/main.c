@@ -106,11 +106,12 @@ static bool handle_diagnostic_command(const u8 *data, ssize_t size)
 		attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
 			session_id, controller_handle, &attached);
 		snprintf(response, sizeof(response),
-			"PADLINK_STATUS rx=%lu in=%lu ack=%lu size=%lu send=%d err=%d",
+			"PADLINK_STATUS rx=%lu in=%lu ack=%lu size=%lu peer=%u send=%d err=%d",
 			(unsigned long)udp_datagrams_received,
 			(unsigned long)udp_input_packets_received,
 			(unsigned long)udp_input_acks_sent,
 			(unsigned long)udp_last_datagram_size,
+			(unsigned int)ntohs(cliaddr.sin_port),
 			udp_last_ack_result, udp_last_ack_errno);
 		(void)attached;
 		(void)attached_rc;
@@ -256,7 +257,6 @@ int main(int argc, char *argv[])
 		if (n == 0)
 			continue ;
 		udp_datagrams_received++;
-		udp_last_datagram_size = (u32)n;
 
 		if (handle_diagnostic_command(receive_buffer, n))
 			continue ;
@@ -281,6 +281,7 @@ int main(int argc, char *argv[])
 			continue ;
 		}
 		udp_input_packets_received++;
+		udp_last_datagram_size = (u32)n;
 		memcpy(&new_device_state, receive_buffer, sizeof(packet));
 
 		// if (new_device_state.magic_number != MAGIC_NUMBER)
