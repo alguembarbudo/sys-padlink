@@ -41,7 +41,7 @@ static void clear_app_screens(const padlink_settings_t *settings)
 			clearScreenOn(screens[i]);
 			if (!settings->blackout_unused)
 			{
-				gfxGetFramebuffer(screens[i], GFX_LEFT, &width, NULL);
+				gfxGetFramebuffer(screens[i], GFX_LEFT, NULL, &width);
 				drawBoxScreen(screens[i], 8, 8, width - 16, 24, 28, 52, 92);
 				drawStringScreen(screens[i], 16, 16, "SYS-PADLINK");
 				drawStringScreen(screens[i], 12, 60, "STATUS DISPLAY");

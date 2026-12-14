@@ -64,7 +64,7 @@ static void draw_inactive_screen(const padlink_settings_t *settings)
 	if (settings->blackout_unused)
 		return ;
 	gfxGetFramebuffer(screen, GFX_LEFT, &width, &height);
-	drawBoxScreen(screen, 8, 8, width - 16, 26, 28, 52, 92);
+	drawBoxScreen(screen, 8, 8, height - 16, 26, 28, 52, 92);
 	drawStringScreen(screen, 16, 17, "SYS-PADLINK");
 	drawStringScreen(screen, 14, 60, "MENU ON %s SCREEN",
 		settings->menu_display == PADLINK_MENU_DISPLAY_TOP ? "TOP" : "BOTTOM");
@@ -212,7 +212,7 @@ static void draw_menu_header(gfxScreen_t screen, const char *title)
 
 	gfxGetFramebuffer(screen, GFX_LEFT, &width, &height);
 	clearScreenOn(screen);
-	drawBoxScreen(screen, 5, 5, width - 10, 23, 28, 52, 92);
+	drawBoxScreen(screen, 5, 5, height - 10, 23, 28, 52, 92);
 	drawStringScreen(screen, 12, 12, "%s", title);
 }
 
@@ -220,16 +220,21 @@ static void draw_main_menu_on_screen(const padlink_settings_t *settings,
 	int selected, gfxScreen_t screen)
 {
 	char line[72];
+	u16 fb_width = 0;
+	u16 screen_width;
 	int i;
 	const int first_y = 36;
 	const int row_height = 18;
 
+	gfxGetFramebuffer(screen, GFX_LEFT, &fb_width, NULL);
+	screen_width = (screen == GFX_TOP) ? 400 : 320;
+	(void)fb_width;
 	draw_menu_header(screen, "SYS-PADLINK / PRO CONTROLLER");
 	for (i = 0; i < 9; i++)
 	{
 		int y = first_y + i * row_height;
 		if (i == selected)
-			drawBoxScreen(screen, 6, y - 2, 308, 15, 36, 68, 112);
+			drawBoxScreen(screen, 6, y - 2, screen_width - 12, 15, 36, 68, 112);
 		switch (i)
 		{
 			case 0:
@@ -277,13 +282,14 @@ static void draw_mapping_menu_on_screen(const padlink_settings_t *settings,
 {
 	char line[64];
 	int i;
+	int screen_width = screen == GFX_TOP ? 400 : 320;
 
 	draw_menu_header(screen, "BUTTON MAPPING / PRO CONTROLLER");
 	for (i = 0; i < PADLINK_BUTTON_TARGET_COUNT; i++)
 	{
 		int y = 31 + i * 11;
 		if (i == selected)
-			drawBoxScreen(screen, 4, y - 1, 312, 10, 36, 68, 112);
+			drawBoxScreen(screen, 4, y - 1, screen_width - 8, 10, 36, 68, 112);
 		snprintf(line, sizeof(line), "%-10s <- %s", target_names[i],
 			source_names[settings->button_map[i]]);
 		drawStringScreen(screen, 8, y, "%s", line);

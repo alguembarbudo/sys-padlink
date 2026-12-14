@@ -117,16 +117,20 @@ static void clear_framebuffer(u8 *fb, u16 width, u16 height)
 		memset(fb, 0, (size_t)width * height * 3);
 }
 
-static void draw_pixel_to_framebuffer(u8 *fb, u16 width, u16 height,
+static void draw_pixel_to_framebuffer(u8 *fb, u16 fb_width, u16 fb_height,
 	int x, int y, u8 r, u8 g, u8 b)
 {
 	u32 offset;
 
-	if (fb == NULL || x < 0 || y < 0 || x >= width || y >= height)
+	/*
+	 * gfxGetFramebuffer() reports the physically rotated buffer dimensions:
+	 * 240x400 (top) or 240x320 (bottom). UI coordinates are unrotated:
+	 * 400x240 (top) or 320x240 (bottom).
+	 */
+	if (fb == NULL || x < 0 || y < 0 || x >= fb_height || y >= fb_width)
 		return ;
-	/* libctru framebuffers are stored sideways: one 240-pixel column at a time. */
-	offset = ((u32)x * height + (height - 1 - (u32)y)) * 3;
-	/* gfxInitDefault() uses GSP_BGR8_OES (three bytes per pixel). */
+	/* GSP_BGR8_OES is 3 bytes/pixel; pixels are stored column-major. */
+	offset = ((u32)x * fb_width + (fb_width - 1 - (u32)y)) * 3;
 	fb[offset] = b;
 	fb[offset + 1] = g;
 	fb[offset + 2] = r;
@@ -233,7 +237,10 @@ void drawPixelRGBFramebuffer(u8 *fb, int x, int y, u8 r, u8 g, u8 b)
 	if (fb == NULL)
 		fb = get_screen_framebuffer(GFX_BOTTOM, &width, &height);
 	else
-		width = 400;
+	{
+		width = 240;
+		height = 400;
+	}
 	draw_pixel_to_framebuffer(fb, width, height, x, y, r, g, b);
 }
 
@@ -248,7 +255,10 @@ void drawBoxFramebuffer(u8 *fb, int x, int y, int box_width,
 	if (fb == NULL)
 		fb = get_screen_framebuffer(GFX_BOTTOM, &width, &height);
 	else
-		width = 400;
+	{
+		width = 240;
+		height = 400;
+	}
 	for (px = x; px < x + box_width; px++)
 		for (py = y; py < y + box_height; py++)
 			draw_pixel_to_framebuffer(fb, width, height, px, py, r, g, b);
@@ -264,7 +274,10 @@ void drawStringFramebuffer(u8 *fb, int sx, int sy, char *format, ...)
 	if (fb == NULL)
 		fb = get_screen_framebuffer(GFX_BOTTOM, &width, &height);
 	else
-		width = 400;
+	{
+		width = 240;
+		height = 400;
+	}
 	va_start(args, format);
 	vsnprintf(str, sizeof(str), format, args);
 	va_end(args);
