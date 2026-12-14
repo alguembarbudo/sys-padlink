@@ -153,9 +153,10 @@ static bool probe_switch_status(int sock, const char *server_ip,
 	char *response, size_t response_size)
 {
 	struct sockaddr_in server_addr;
+	struct pollfd status_poll;
 	ssize_t sent;
-	ssize_t received = -1;
-	int attempt;
+	ssize_t received;
+	int poll_result;
 
 	memset(&server_addr, 0, sizeof(server_addr));
 	server_addr.sin_family = AF_INET;
@@ -173,33 +174,38 @@ static bool probe_switch_status(int sock, const char *server_ip,
 		return false;
 	}
 
-	/*
-	 * Avoid SOCU poll readiness translation while diagnosing UDP receive.
-	 * MSG_DONTWAIT is handled directly by libctru's recvfrom path.
-	 */
-	for (attempt = 0; attempt < 60; attempt++)
-	{
-		received = recvfrom(sock, response, response_size - 1,
-			MSG_DONTWAIT, NULL, NULL);
-		if (received > 0)
-			break ;
-		if (received < 0 && errno != EWOULDBLOCK
-			&& errno != EAGAIN && errno != EINTR)
-		{
-			snprintf(response, response_size, "STATUS: RECV ERROR %d", errno);
-			return false;
-		}
-		svcSleepThread(10000000LL);
-	}
-	if (received <= 0)
+	/* Use the same poll + blocking-recv sequence that succeeded in discovery. */
+	status_poll.fd = sock;
+	status_poll.events = POLLIN;
+	status_poll.revents = 0;
+	poll_result = poll(&status_poll, 1, 600);
+	if (poll_result == 0)
 	{
 		snprintf(response, response_size, "STATUS: NO SWITCH REPLY");
 		return false;
 	}
-	response[received] = '\0';
-	if (strncmp(response, "PADLINK_STATUS", sizeof("PADLINK_STATUS") - 1) != 0)
+	if (poll_result < 0)
 	{
-		snprintf(response, response_size, "STATUS: UNEXPECTED REPLY");
+		snprintf(response, response_size, "STATUS: POLL ERROR %d", errno);
+		return false;
+	}
+	if ((status_poll.revents & POLLIN) == 0)
+	{
+		snprintf(response, response_size, "STATUS: POLL FLAGS %04X",
+			(unsigned int)status_poll.revents);
+		return false;
+	}
+	received = recvfrom(sock, response, response_size - 1, 0, NULL, NULL);
+	if (received <= 0)
+	{
+		snprintf(response, response_size, "STATUS: RECV ERROR %d", errno);
+		return false;
+	}
+	response[received] = '\0';
+	if (strncmp(response, "PADLINK_STATUS",
+		sizeof("PADLINK_STATUS") - 1) != 0)
+	{
+		snprintf(response, response_size, "STATUS: UNEXPECTED DATAGRAM");
 		return false;
 	}
 	return true;
