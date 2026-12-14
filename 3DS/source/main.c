@@ -12,6 +12,7 @@
 #include "protocol.h"
 #include "settings.h"
 #include "theme.h"
+#include "virtual_pad.h"
 
 // Read and validate the server IPv4 address from the SD card.
 // Accept a UTF-8 BOM and surrounding whitespace so files saved by common
@@ -117,9 +118,55 @@ static void app_draw_panel(gfxScreen_t screen, int x, int y,
 		"%s", title);
 }
 
+static void draw_virtual_pad_ui(const padlink_settings_t *settings,
+    const touchPosition *touch, bool touch_active)
+{
+    const padlink_palette_t *palette = padlink_theme_get(settings->theme);
+    u32 active_mask = (touch_active && touch != NULL)
+        ? padlink_virtual_pad_key_at(touch->px, touch->py) : 0;
+    unsigned int i;
+
+    clearScreenColorOn(GFX_BOTTOM, palette->background.r,
+        palette->background.g, palette->background.b);
+    drawBoxScreen(GFX_BOTTOM, 0, 0, 320, 4,
+        palette->accent.r, palette->accent.g, palette->accent.b);
+    app_draw_text(GFX_BOTTOM, 9, 7, &palette->text, palette,
+        "VIRTUAL PRO CONTROLLER");
+    app_draw_text(GFX_BOTTOM, 218, 7, &palette->muted, palette,
+        "TOUCH");
+
+    for (i = 0; i < PADLINK_VPAD_BUTTON_COUNT; i++)
+    {
+        const padlink_virtual_pad_button_t *button =
+            &padlink_virtual_pad_buttons[i];
+        bool pressed = (active_mask & button->mask) != 0;
+        const padlink_color_t *edge = pressed
+            ? &palette->positive : &palette->border;
+        const padlink_color_t *fill = pressed
+            ? &palette->selection : &palette->panel;
+
+        drawBoxScreen(GFX_BOTTOM, button->x, button->y,
+            button->width, button->height, edge->r, edge->g, edge->b);
+        drawBoxScreen(GFX_BOTTOM, button->x + 1, button->y + 1,
+            button->width - 2, button->height - 2,
+            fill->r, fill->g, fill->b);
+        app_draw_text(GFX_BOTTOM, button->x + 8, button->y + 8,
+            pressed ? &palette->selected_text : &palette->text,
+            palette, "%s", button->label);
+    }
+
+    app_draw_text(GFX_BOTTOM, 105, 82, &palette->muted, palette,
+        "TOUCH BUTTONS");
+    app_draw_text(GFX_BOTTOM, 81, 166, &palette->muted, palette,
+        "HOLD TO PRESS");
+    app_draw_text(GFX_BOTTOM, 43, 211, &palette->muted, palette,
+        "ONE TOUCH CONTROL AT A TIME");
+}
+
 static void draw_active_connection_ui(const padlink_settings_t *settings,
 	const char *server_ip, u32 tx_count, u32 rx_count, u32 keys,
 	const circlePosition *circle_pad, const payload *input,
+	const touchPosition *touch, bool touch_active,
 	const char *switch_status, const char *last_ack,
 	bool discovery_ok, bool status_probe_ok)
 {
@@ -188,7 +235,9 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 			"START + SELECT: DISCONNECT");
 	}
 
-	if (app_screen_selected(settings, GFX_BOTTOM))
+	if (settings->touchscreen_right_stick == PADLINK_TOUCH_MODE_VIRTUAL_PAD)
+		draw_virtual_pad_ui(settings, touch, touch_active);
+	else if (app_screen_selected(settings, GFX_BOTTOM))
 	{
 		clearScreenColorOn(GFX_BOTTOM, palette->background.r,
 			palette->background.g, palette->background.b);
@@ -648,7 +697,8 @@ int main(void)
 		if ((frame_counter++ % 15) == 0)
 		{
 			draw_active_connection_ui(&settings, server_ip, tx_count, rx_count,
-				keys, &circlePad, &packet_payload_input, switch_status,
+				keys, &circlePad, &packet_payload_input, &touch,
+				(keys & KEY_TOUCH) != 0, switch_status,
 				last_ack, discovery_ok, status_probe_ok);
 			gfxFlushBuffers();
 			gfxSwapBuffers();

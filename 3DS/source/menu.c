@@ -10,10 +10,10 @@
 #include "theme.h"
 
 #define SETTINGS_PATH "sdmc:/3ds/padlink.cfg"
-#define MENU_ITEM_COUNT 11
+#define MENU_ITEM_COUNT 13
 #define CARD_Y 61
-#define CARD_STEP 32
-#define CARD_HEIGHT 28
+#define CARD_STEP 27
+#define CARD_HEIGHT 24
 #define CARD_WIDTH 150
 
 static const char *profile_names[] =
@@ -27,6 +27,17 @@ static const char *skin_names[PADLINK_CONTROLLER_SKIN_COUNT] =
 };
 
 static const char *display_names[] = { "BOTH", "TOP", "BOTTOM" };
+static const char *touch_mode_names[] =
+{
+	"OFF", "RIGHT STICK", "VIRTUAL PAD"
+};
+
+static const char *touch_mode_name(u8 mode)
+{
+	if (mode > PADLINK_TOUCH_MODE_VIRTUAL_PAD)
+		mode = PADLINK_TOUCH_MODE_RIGHT_STICK;
+	return touch_mode_names[mode];
+}
 
 static const char *target_names[PADLINK_BUTTON_TARGET_COUNT] =
 {
@@ -73,7 +84,9 @@ void padlink_settings_defaults(padlink_settings_t *settings)
 	if (settings == NULL)
 		return ;
 	memset(settings, 0, sizeof(*settings));
-	settings->touchscreen_right_stick = 1;
+	settings->touchscreen_right_stick = PADLINK_TOUCH_MODE_RIGHT_STICK;
+	settings->analog_deadzone = 8;
+	settings->analog_sensitivity = 100;
 	settings->menu_display = PADLINK_MENU_DISPLAY_BOTH;
 	settings->blackout_unused = 0;
 	settings->theme = PADLINK_THEME_NINTENDO;
@@ -106,8 +119,22 @@ void padlink_settings_load(padlink_settings_t *settings)
 		}
 		else if (strncmp(line, "touchscreen_right_stick=", 24) == 0)
 		{
-			if (sscanf(line + 24, "%u", &parsed_value) == 1)
-				settings->touchscreen_right_stick = parsed_value ? 1 : 0;
+			if (sscanf(line + 24, "%u", &parsed_value) == 1
+				&& parsed_value <= PADLINK_TOUCH_MODE_VIRTUAL_PAD)
+				settings->touchscreen_right_stick = (u8)parsed_value;
+		}
+		else if (strncmp(line, "analog_deadzone=", 16) == 0)
+		{
+			if (sscanf(line + 16, "%u", &parsed_value) == 1
+				&& parsed_value <= PADLINK_STICK_DEADZONE_MAX)
+				settings->analog_deadzone = (u8)parsed_value;
+		}
+		else if (strncmp(line, "analog_sensitivity=", 19) == 0)
+		{
+			if (sscanf(line + 19, "%u", &parsed_value) == 1
+				&& parsed_value >= PADLINK_STICK_SENSITIVITY_MIN
+				&& parsed_value <= PADLINK_STICK_SENSITIVITY_MAX)
+				settings->analog_sensitivity = (u8)parsed_value;
 		}
 		else if (strncmp(line, "custom_mapping=", 15) == 0)
 		{
@@ -175,6 +202,8 @@ void padlink_settings_save(const padlink_settings_t *settings)
 	fprintf(file, "profile=%u\n", (unsigned int)settings->profile);
 	fprintf(file, "touchscreen_right_stick=%u\n",
 		(unsigned int)settings->touchscreen_right_stick);
+	fprintf(file, "analog_deadzone=%u\n", (unsigned int)settings->analog_deadzone);
+	fprintf(file, "analog_sensitivity=%u\n", (unsigned int)settings->analog_sensitivity);
 	fprintf(file, "custom_mapping=%u\n", (unsigned int)settings->custom_mapping);
 	fprintf(file, "menu_display=%u\n", (unsigned int)settings->menu_display);
 	fprintf(file, "blackout_unused=%u\n", (unsigned int)settings->blackout_unused);
@@ -273,9 +302,9 @@ static void draw_dashboard(const padlink_settings_t *settings,
 	draw_text(settings, screen, 264, 118, "VIRTUAL PAD");
 	draw_text_color(screen, 264, 135, &palette->muted, palette,
 		"SWITCH PRO");
-	draw_text(settings, screen, 264, 158, "RIGHT STICK");
+	draw_text(settings, screen, 264, 158, "TOUCH MODE");
 	draw_text_color(screen, 264, 175, &palette->muted, palette,
-		"%s", settings->touchscreen_right_stick ? "TOUCH ON" : "TOUCH OFF");
+		"%s", touch_mode_name(settings->touchscreen_right_stick));
 	draw_text_color(screen, 264, 192, &palette->muted, palette,
 		"UDP: 6000");
 	draw_text_color(screen, 10, 222, &palette->muted, palette,
@@ -302,14 +331,14 @@ static void draw_card(const padlink_settings_t *settings, int index,
 		active ? palette->selection.r : palette->panel.r,
 		active ? palette->selection.g : palette->panel.g,
 		active ? palette->selection.b : palette->panel.b);
-	drawBoxScreen(GFX_BOTTOM, x + 5, y + 5, 18, 18,
+	drawBoxScreen(GFX_BOTTOM, x + 4, y + 3, 18, 18,
 		palette->accent.r, palette->accent.g, palette->accent.b);
-	draw_text_color(GFX_BOTTOM, x + 10, y + 10,
+	draw_text_color(GFX_BOTTOM, x + 9, y + 8,
 		&palette->selected_text, palette, "%s", icons[index - 1]);
-	draw_text_color(GFX_BOTTOM, x + 28, y + 5,
+	draw_text_color(GFX_BOTTOM, x + 28, y + 4,
 		active ? &palette->selected_text : &palette->text,
 		palette, "%s", label);
-	draw_text_color(GFX_BOTTOM, x + 28, y + 17,
+	draw_text_color(GFX_BOTTOM, x + 28, y + 15,
 		&palette->muted, palette, "%s", value);
 }
 
@@ -317,6 +346,7 @@ static void draw_main_menu(const padlink_settings_t *settings, int selected)
 {
 	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
 	char profile[32], skin[32], touch[24], display[24], blackout[24], theme[24];
+	char deadzone[16], sensitivity[16];
 
 	clear_theme_screen(settings, GFX_BOTTOM);
 	drawBoxScreen(GFX_BOTTOM, 0, 0, 320, 4,
@@ -340,7 +370,9 @@ static void draw_main_menu(const padlink_settings_t *settings, int selected)
 	snprintf(profile, sizeof(profile), "%s", profile_names[settings->profile]);
 	snprintf(skin, sizeof(skin), "%s", skin_names[settings->controller_skin]);
 	snprintf(touch, sizeof(touch), "%s",
-		settings->touchscreen_right_stick ? "ON" : "OFF");
+		touch_mode_name(settings->touchscreen_right_stick));
+	snprintf(deadzone, sizeof(deadzone), "%u%%", (unsigned int)settings->analog_deadzone);
+	snprintf(sensitivity, sizeof(sensitivity), "%u%%", (unsigned int)settings->analog_sensitivity);
 	snprintf(display, sizeof(display), "%s", display_names[settings->menu_display]);
 	snprintf(blackout, sizeof(blackout), "%s",
 		settings->blackout_unused ? "ON" : "OFF");
@@ -349,13 +381,15 @@ static void draw_main_menu(const padlink_settings_t *settings, int selected)
 	draw_card(settings, 1, selected, "PROFILE", profile);
 	draw_card(settings, 2, selected, "CONTROLLER", skin);
 	draw_card(settings, 3, selected, "BUTTON MAP", "EDIT ASSIGNMENTS");
-	draw_card(settings, 4, selected, "RIGHT STICK", touch);
+	draw_card(settings, 4, selected, "TOUCH MODE", touch);
 	draw_card(settings, 5, selected, "MENU SCREEN", display);
 	draw_card(settings, 6, selected, "BLACKOUT", blackout);
 	draw_card(settings, 7, selected, "THEME", theme);
 	draw_card(settings, 8, selected, "INPUT TEST", "OPEN TEST PANEL");
 	draw_card(settings, 9, selected, "SAVE SETTINGS", "SAVE TO SD CARD");
-	draw_card(settings, 10, selected, "EXIT", "CLOSE PADLINK");
+	draw_card(settings, 10, selected, "STICK DEADZONE", deadzone);
+	draw_card(settings, 11, selected, "STICK SENSITIVITY", sensitivity);
+	draw_card(settings, 12, selected, "EXIT", "CLOSE PADLINK");
 	draw_text_color(GFX_BOTTOM, 9, 224, &palette->muted, palette,
 		"STYLUS: TAP CARD     D-PAD: MOVE     A: SELECT");
 }
@@ -545,7 +579,7 @@ bool padlink_menu_run(padlink_settings_t *settings)
 		else
 		{
 			if (keys & KEY_DUP)
-				selected = selected == 0 ? 10 : (selected + 9) % MENU_ITEM_COUNT;
+				selected = selected == 0 ? MENU_ITEM_COUNT - 1 : selected - 1;
 			if (keys & KEY_DDOWN)
 				selected = (selected + 1) % MENU_ITEM_COUNT;
 			if (keys & KEY_DLEFT)
@@ -555,6 +589,15 @@ bool padlink_menu_run(padlink_settings_t *settings)
 				else if (selected == 2)
 					settings->controller_skin = cycle_value(settings->controller_skin,
 						PADLINK_CONTROLLER_SKIN_COUNT, -1);
+				else if (selected == 4)
+					settings->touchscreen_right_stick = cycle_value(
+						settings->touchscreen_right_stick, 3, -1);
+				else if (selected == 10)
+					settings->analog_deadzone = cycle_value(
+						settings->analog_deadzone / 5, 9, -1) * 5;
+				else if (selected == 11)
+					settings->analog_sensitivity = 50 + cycle_value(
+						(settings->analog_sensitivity - 50) / 10, 11, -1) * 10;
 				else if (selected == 5)
 					settings->menu_display = cycle_value(settings->menu_display, 3, -1);
 				else if (selected == 7)
@@ -567,6 +610,15 @@ bool padlink_menu_run(padlink_settings_t *settings)
 				else if (selected == 2)
 					settings->controller_skin = cycle_value(settings->controller_skin,
 						PADLINK_CONTROLLER_SKIN_COUNT, 1);
+				else if (selected == 4)
+					settings->touchscreen_right_stick = cycle_value(
+						settings->touchscreen_right_stick, 3, 1);
+				else if (selected == 10)
+					settings->analog_deadzone = cycle_value(
+						settings->analog_deadzone / 5, 9, 1) * 5;
+				else if (selected == 11)
+					settings->analog_sensitivity = 50 + cycle_value(
+						(settings->analog_sensitivity - 50) / 10, 11, 1) * 10;
 				else if (selected == 5)
 					settings->menu_display = cycle_value(settings->menu_display, 3, 1);
 				else if (selected == 7)
@@ -586,7 +638,7 @@ bool padlink_menu_run(padlink_settings_t *settings)
 					int row = (touch.py - CARD_Y) / CARD_STEP;
 					int hit = 1 + row * 2 + col;
 
-					if (hit >= 1 && hit <= 10)
+					if (hit >= 1 && hit <= 12)
 					{
 						selected = hit;
 						activate = true;
@@ -613,8 +665,8 @@ bool padlink_menu_run(padlink_settings_t *settings)
 						mapping_selected = 0;
 						break;
 					case 4:
-						settings->touchscreen_right_stick =
-							!settings->touchscreen_right_stick;
+						settings->touchscreen_right_stick = cycle_value(
+							settings->touchscreen_right_stick, 3, 1);
 						break;
 					case 5:
 						settings->menu_display = cycle_value(settings->menu_display, 3, 1);
@@ -632,6 +684,14 @@ bool padlink_menu_run(padlink_settings_t *settings)
 						padlink_settings_save(settings);
 						break;
 					case 10:
+						settings->analog_deadzone = cycle_value(
+							settings->analog_deadzone / 5, 9, 1) * 5;
+						break;
+					case 11:
+						settings->analog_sensitivity = 50 + cycle_value(
+							(settings->analog_sensitivity - 50) / 10, 11, 1) * 10;
+						break;
+					case 12:
 						padlink_settings_save(settings);
 						return false;
 				}

@@ -18,3 +18,14 @@
 3. Implementar Virtual Pad na tela inferior do 3DS.
 4. Adicionar ajustes de deadzone e sensibilidade aos analógicos.
 5. Avaliar telemetria e perfis por jogo.
+
+## 2026-12-14 — Virtual Pad e ajuste de analógicos
+
+- Adicionado modo de entrada tátil com três estados: OFF, RIGHT STICK e VIRTUAL PAD.
+- Layout virtual exibe 14 comandos do Pro Controller, com hitboxes compartilhadas
+  entre desenho e leitura de toque; o 3DS ativa um único botão tátil por vez.
+- Virtual Pad ocupa a tela inferior durante a sessão e combina com entradas físicas.
+- Deadzone e sensibilidade dos analógicos configuráveis no menu.
+- Configuração legada `touchscreen_right_stick=0/1` continua válida.
+- Valores padrão de deadzone/sensibilidade: 8% e 100%.
+- Build e testes reais ainda pendentes.

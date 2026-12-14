@@ -8,6 +8,13 @@
 #define PADLINK_BUTTON_TARGET_COUNT 14
 #define PADLINK_BUTTON_SOURCE_COUNT 13
 #define PADLINK_THEME_COUNT 5
+
+#define PADLINK_TOUCH_MODE_OFF 0
+#define PADLINK_TOUCH_MODE_RIGHT_STICK 1
+#define PADLINK_TOUCH_MODE_VIRTUAL_PAD 2
+#define PADLINK_STICK_DEADZONE_MAX 40
+#define PADLINK_STICK_SENSITIVITY_MIN 50
+#define PADLINK_STICK_SENSITIVITY_MAX 150
 #define PADLINK_CONTROLLER_SKIN_COUNT 6
 
 #define PADLINK_MENU_DISPLAY_BOTH 0
@@ -43,7 +50,9 @@ typedef enum
 typedef struct
 {
 	u8 profile;
-	u8 touchscreen_right_stick;
+	u8 touchscreen_right_stick; /* 0=off, 1=right stick, 2=virtual pad */
+	u8 analog_deadzone;          /* 0..40 percent */
+	u8 analog_sensitivity;       /* 50..150 percent */
 	u8 custom_mapping;
 	u8 menu_display;
 	u8 blackout_unused;

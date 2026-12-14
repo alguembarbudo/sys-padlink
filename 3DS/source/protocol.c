@@ -13,67 +13,103 @@ static const u32 target_masks[PADLINK_BUTTON_TARGET_COUNT] =
 	SW_DPAD_LEFT, SW_DPAD_RIGHT
 };
 
-static int map(int value, int value_3ds_low, int value_3ds_high,
-	int value_switch_low, int value_switch_high)
-{
-	return (value - value_3ds_low) * (value_switch_high - value_switch_low)
-		/ (value_3ds_high - value_3ds_low) + value_switch_low;
-}
+#include "virtual_pad.h"
 
 #define TOUCH_STICK_CENTER_X 160
 #define TOUCH_STICK_CENTER_Y 120
 #define TOUCH_STICK_RADIUS 90
-#define TOUCH_STICK_DEADZONE 6
 
 static int clamp_touch_axis(int value)
 {
-	if (value > TOUCH_STICK_RADIUS)
-		value = TOUCH_STICK_RADIUS;
-	if (value < -TOUCH_STICK_RADIUS)
-		value = -TOUCH_STICK_RADIUS;
-	if (value > -TOUCH_STICK_DEADZONE && value < TOUCH_STICK_DEADZONE)
-		return (0);
-	return (value);
+    if (value > TOUCH_STICK_RADIUS)
+        return TOUCH_STICK_RADIUS;
+    if (value < -TOUCH_STICK_RADIUS)
+        return -TOUCH_STICK_RADIUS;
+    return value;
 }
 
-payload	transform_input_for_switch(u32 keys, circlePosition circle_pad,
-	touchPosition touch, bool touch_active, const padlink_settings_t *settings)
+static s32 normalize_axis(int value, int input_max,
+    int deadzone_percent, int sensitivity_percent)
 {
-	payload	transformed_input;
-	unsigned int i;
+    int magnitude;
+    int deadzone;
+    int output;
 
-	transformed_input.analog_left_x = map(circle_pad.dx, -156, 156, -32767, 32767);
-	transformed_input.analog_left_y = map(circle_pad.dy, -156, 156, -32767, 32767);
+    if (input_max <= 0)
+        return 0;
+    if (value > input_max)
+        value = input_max;
+    if (value < -input_max)
+        value = -input_max;
 
-	// The touchscreen is an optional centered virtual right stick.
-	if (touch_active && settings != NULL && settings->touchscreen_right_stick)
-	{
-		int touch_x = clamp_touch_axis((int)touch.px - TOUCH_STICK_CENTER_X);
-		int touch_y = clamp_touch_axis(TOUCH_STICK_CENTER_Y - (int)touch.py);
+    if (deadzone_percent < 0)
+        deadzone_percent = 0;
+    if (deadzone_percent > 40)
+        deadzone_percent = 40;
+    if (sensitivity_percent < 50)
+        sensitivity_percent = 50;
+    if (sensitivity_percent > 150)
+        sensitivity_percent = 150;
 
-		transformed_input.analog_right_x = map(touch_x,
-			-TOUCH_STICK_RADIUS, TOUCH_STICK_RADIUS, -32767, 32767);
-		transformed_input.analog_right_y = map(touch_y,
-			-TOUCH_STICK_RADIUS, TOUCH_STICK_RADIUS, -32767, 32767);
-	}
-	else
-	{
-		transformed_input.analog_right_x = 0;
-		transformed_input.analog_right_y = 0;
-	}
+    magnitude = value < 0 ? -value : value;
+    deadzone = input_max * deadzone_percent / 100;
+    if (magnitude <= deadzone)
+        return 0;
 
-	transformed_input.keys = 0;
-	if (settings != NULL)
-	{
-		for (i = 0; i < PADLINK_BUTTON_TARGET_COUNT; i++)
-		{
-			u8 source = settings->button_map[i];
+    output = (magnitude - deadzone) * 32767 / (input_max - deadzone);
+    output = output * sensitivity_percent / 100;
+    if (output > 32767)
+        output = 32767;
+    return value < 0 ? -output : output;
+}
 
-			if (source > PADLINK_SOURCE_NONE
-				&& source < PADLINK_BUTTON_SOURCE_COUNT
-				&& (keys & source_masks[source]))
-				transformed_input.keys |= target_masks[i];
-		}
-	}
-	return (transformed_input);
+payload transform_input_for_switch(u32 keys, circlePosition circle_pad,
+    touchPosition touch, bool touch_active, const padlink_settings_t *settings)
+{
+    payload transformed_input;
+    unsigned int i;
+    int deadzone = settings != NULL ? settings->analog_deadzone : 8;
+    int sensitivity = settings != NULL ? settings->analog_sensitivity : 100;
+
+    transformed_input.analog_left_x = normalize_axis(
+        circle_pad.dx, 156, deadzone, sensitivity);
+    transformed_input.analog_left_y = normalize_axis(
+        circle_pad.dy, 156, deadzone, sensitivity);
+
+    if (touch_active && settings != NULL
+        && settings->touchscreen_right_stick == PADLINK_TOUCH_MODE_RIGHT_STICK)
+    {
+        int touch_x = clamp_touch_axis((int)touch.px - TOUCH_STICK_CENTER_X);
+        int touch_y = clamp_touch_axis(TOUCH_STICK_CENTER_Y - (int)touch.py);
+
+        transformed_input.analog_right_x = normalize_axis(
+            touch_x, TOUCH_STICK_RADIUS, deadzone, sensitivity);
+        transformed_input.analog_right_y = normalize_axis(
+            touch_y, TOUCH_STICK_RADIUS, deadzone, sensitivity);
+    }
+    else
+    {
+        transformed_input.analog_right_x = 0;
+        transformed_input.analog_right_y = 0;
+    }
+
+    transformed_input.keys = 0;
+    if (settings != NULL)
+    {
+        for (i = 0; i < PADLINK_BUTTON_TARGET_COUNT; i++)
+        {
+            u8 source = settings->button_map[i];
+
+            if (source > PADLINK_SOURCE_NONE
+                && source < PADLINK_BUTTON_SOURCE_COUNT
+                && (keys & source_masks[source]))
+                transformed_input.keys |= target_masks[i];
+        }
+
+        if (touch_active
+            && settings->touchscreen_right_stick == PADLINK_TOUCH_MODE_VIRTUAL_PAD)
+            transformed_input.keys |= padlink_virtual_pad_key_at(touch.px, touch.py);
+    }
+
+    return transformed_input;
 }
