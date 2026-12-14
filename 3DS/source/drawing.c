@@ -156,12 +156,32 @@ void clearScreenColorOn(gfxScreen_t screen, u8 r, u8 g, u8 b)
 		clear_framebuffer(fb, width, height);
 		return ;
 	}
-	pixels = (size_t)width * height;
-	for (i = 0; i < pixels; i++)
+	/*
+	 * Fill in large memcpy blocks. A byte-at-a-time RGB loop is expensive
+	 * on the emulated ARM11 when the menu redraws both screens every frame.
+	 */
 	{
-		fb[i * 3] = b;
-		fb[i * 3 + 1] = g;
-		fb[i * 3 + 2] = r;
+		u8 pattern[768];
+		size_t bytes;
+		size_t offset = 0;
+		size_t chunk;
+
+		for (i = 0; i < sizeof(pattern) / 3; i++)
+		{
+			pattern[i * 3] = b;
+			pattern[i * 3 + 1] = g;
+			pattern[i * 3 + 2] = r;
+		}
+		pixels = (size_t)width * height;
+		bytes = pixels * 3;
+		while (offset < bytes)
+		{
+			chunk = bytes - offset;
+			if (chunk > sizeof(pattern))
+				chunk = sizeof(pattern);
+			memcpy(fb + offset, pattern, chunk);
+			offset += chunk;
+		}
 	}
 }
 
