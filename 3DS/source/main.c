@@ -241,6 +241,7 @@ int main(void)
 	char		switch_status[128] = "STATUS: NOT QUERIED";
 	char		receive_buffer[128];
 	bool		status_probe_ok = false;
+	bool		discovery_ok = false;
 
 	padlink_settings_defaults(&settings);
 	socket_fd = -1;
@@ -331,6 +332,7 @@ int main(void)
 
 	server_ip = discover_server_ip(socket_fd, switch_status,
 		sizeof(switch_status));
+	discovery_ok = server_ip != NULL;
 	if (server_ip == NULL)
 		server_ip = readSettings();
 
@@ -349,7 +351,11 @@ int main(void)
 	status_probe_ok = probe_switch_status(socket_fd, server_ip,
 		last_ack, sizeof(last_ack));
 	if (status_probe_ok)
+	{
 		snprintf(switch_status, sizeof(switch_status), "%s", last_ack);
+		rx_count++;
+		snprintf(last_ack, sizeof(last_ack), "Initial status received");
+	}
 
 	clear_app_screens(&settings);
 	// draw_app_string(&settings, 10, 10, "Connecting to %s on port %d...", settings.IPString, settings.port);
@@ -451,18 +457,22 @@ int main(void)
 				packet_payload_input.analog_right_x,
 				packet_payload_input.analog_right_y);
 			draw_app_string_color(&settings, 8, 108,
+				discovery_ok ? &padlink_theme_get(settings.theme)->positive
+					: &padlink_theme_get(settings.theme)->muted,
+				"DISCOVERY: %s", discovery_ok ? "REPLY OK" : "NO REPLY");
+			draw_app_string_color(&settings, 8, 124,
 				status_probe_ok ? &padlink_theme_get(settings.theme)->positive
 					: &padlink_theme_get(settings.theme)->muted,
-				"SWITCH UDP: %s", status_probe_ok ? "REPLY OK" : "NO REPLY");
-			draw_app_string(&settings, 8, 124, "SW: %.35s", switch_status);
-			draw_app_string(&settings, 8, 140, "%.35s",
-				strlen(switch_status) > 35 ? switch_status + 35 : "");
+				"STATUS QUERY: %s", status_probe_ok ? "REPLY OK" : "NO REPLY");
+			draw_app_string(&settings, 8, 140, "SW: %.35s", switch_status);
 			draw_app_string(&settings, 8, 156, "%.35s",
+				strlen(switch_status) > 35 ? switch_status + 35 : "");
+			draw_app_string(&settings, 8, 172, "%.35s",
 				strlen(switch_status) > 70 ? switch_status + 70 : "");
-			draw_app_string(&settings, 8, 176, "ACK: %.30s", last_ack);
-			draw_app_string(&settings, 8, 196, "TOUCH RIGHT STICK: %s",
+			draw_app_string(&settings, 8, 188, "ACK: %.30s", last_ack);
+			draw_app_string(&settings, 8, 204, "TOUCH STICK: %s",
 				settings.touchscreen_right_stick ? "ON" : "OFF");
-			draw_app_string(&settings, 8, 216, "START + SELECT: exit");
+			draw_app_string(&settings, 8, 220, "START + SELECT: exit");
 			gfxFlushBuffers();
 			gfxSwapBuffers();
 		}
