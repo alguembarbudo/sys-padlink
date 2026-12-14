@@ -7,10 +7,20 @@
 
 #define PADLINK_BUTTON_TARGET_COUNT 14
 #define PADLINK_BUTTON_SOURCE_COUNT 13
+#define PADLINK_THEME_COUNT 5
 
 #define PADLINK_MENU_DISPLAY_BOTH 0
 #define PADLINK_MENU_DISPLAY_TOP 1
 #define PADLINK_MENU_DISPLAY_BOTTOM 2
+
+typedef enum
+{
+	PADLINK_THEME_NINTENDO = 0,
+	PADLINK_THEME_GAMECUBE,
+	PADLINK_THEME_LIGHT,
+	PADLINK_THEME_DARK,
+	PADLINK_THEME_OLED
+} padlink_theme_id_t;
 
 typedef enum
 {
@@ -36,6 +46,7 @@ typedef struct
 	u8 custom_mapping;
 	u8 menu_display;
 	u8 blackout_unused;
+	u8 theme;
 	u8 button_map[PADLINK_BUTTON_TARGET_COUNT];
 } padlink_settings_t;
 
