@@ -106,7 +106,7 @@ static bool handle_diagnostic_command(const u8 *data, ssize_t size)
 		attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
 			session_id, controller_handle, &attached);
 		snprintf(response, sizeof(response),
-			"PADLINK_STATUS rx=%lu in=%lu ack=%lu size=%lu peer=%u send=%d err=%d",
+			"PADLINK_STATUS r=%lu i=%lu a=%lu n=%lu p=%u s=%d e=%d",
 			(unsigned long)udp_datagrams_received,
 			(unsigned long)udp_input_packets_received,
 			(unsigned long)udp_input_acks_sent,
