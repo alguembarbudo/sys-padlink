@@ -25,17 +25,15 @@ int	open_socket(int port)
 	return (sock);
 }
 
-char *discover_server_ip(void)
+char *discover_server_ip(int sock)
 {
 	static char			server_ip[INET_ADDRSTRLEN];
-	int					sock;
 	int					poll_ret;
 	int					remaining;
 	ssize_t				n;
 	u64					start_time;
 	u64					elapsed;
 	struct sockaddr_in	broadcast_addr;
-	struct sockaddr_in	local_addr;
 	struct sockaddr_in	recv_addr;
 	socklen_t			addr_len;
 	struct pollfd		pfd;
@@ -43,28 +41,16 @@ char *discover_server_ip(void)
 	static const char	response[] = "Sinal recebido!";
 	char				recv_buf[64];
 
-	sock = socket(AF_INET, SOCK_DGRAM, 0);
+	/* Keep discovery and controller input on the same bound UDP endpoint. */
 	if (sock < 0)
 		return (NULL);
-	memset(&local_addr, 0, sizeof(local_addr));
-	local_addr.sin_family = AF_INET;
-	local_addr.sin_port = htons(PORT);
-	local_addr.sin_addr.s_addr = htonl(INADDR_ANY);
-	if (bind(sock, (struct sockaddr *)&local_addr, sizeof(local_addr)) < 0)
-	{
-		close(sock);
-		return (NULL);
-	}
 	memset(&broadcast_addr, 0, sizeof(broadcast_addr));
 	broadcast_addr.sin_family = AF_INET;
 	broadcast_addr.sin_port = htons(PORT);
 	broadcast_addr.sin_addr.s_addr = htonl(INADDR_BROADCAST);
 	if (sendto(sock, message, sizeof(message) - 1, 0,
 		(struct sockaddr *)&broadcast_addr, sizeof(broadcast_addr)) < 0)
-	{
-		close(sock);
 		return (NULL);
-	}
 	pfd.fd = sock;
 	pfd.events = POLLIN;
 	start_time = osGetTime();
@@ -100,13 +86,9 @@ char *discover_server_ip(void)
 			|| memcmp(recv_buf, response, sizeof(response) - 1) != 0)
 			continue ;
 		if (inet_ntop(AF_INET, &recv_addr.sin_addr, server_ip, sizeof(server_ip)) != NULL)
-		{
-			close(sock);
 			return (server_ip);
-		}
 		break ;
 	}
-	close(sock);
 	return (NULL);
 }
 
