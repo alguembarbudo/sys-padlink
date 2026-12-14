@@ -50,3 +50,9 @@
   e ACK de 8 bytes nos headers 3DS e Switch.
 - Indicador superior diferencia descoberta automática do IP configurado.
 - API de bateria confirmada como percentual; leitura LCD permanece informativa.
+
+## 2026-12-14 — documentação de usuário
+
+- README atualizado para descrever Right Input, Virtual Pad, C-Stick,
+  deadzone/sensibilidade e telemetria do 3DS.
+- Incluída referência à especificação UDP v2.

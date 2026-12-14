@@ -47,7 +47,9 @@ The client opens a native setup menu on the 3DS before initialising the network 
 - **Start PadLink** saves the current settings and starts the network client.
 - **Profile** switches between Standard Pro, A/B Swap, and X/Y Swap presets. Highlight Profile and press left/right or A to cycle presets.
 - **Button Mapping** opens a 14-entry editor. Use D-Pad up/down to select a Switch control and left/right to assign a 3DS input; A advances to the next input and B returns. Choose NONE to disable a target. The same 3DS button may drive more than one Switch button.
-- **Touch Right Stick** enables or disables the bottom touchscreen as the Pro Controller's right analog stick.
+- **Right Input** cycles through Off, Touch Stick, Virtual Pad, and C-Stick (New 3DS). The Virtual Pad uses the lower touchscreen; the 3DS supports one active touch point at a time.
+- **Stick Deadzone** adjusts the analog deadzone from 0% to 40%.
+- **Stick Sensitivity** adjusts the analog response from 50% to 150%.
 - **Menu Screen** displays the interface on both screens, the top screen, or the bottom screen. The choice also controls which display shows connection status.
 - **Blackout Unused** blanks the screen that is not selected for the menu. This is a visual blackout (black framebuffer), not a hardware backlight shutdown. When disabled, the unused screen shows a small status panel.
 - **Input Test** displays live button, D-Pad, Circle Pad, and touchscreen readings before connecting to the Switch.
@@ -56,16 +58,20 @@ The client opens a native setup menu on the 3DS before initialising the network 
 ### Controls
 
 - The 3DS Circle Pad controls the Pro Controller's left analog stick.
-- When enabled, the bottom touchscreen controls the Pro Controller's right analog stick. Touch near the center of the 320x240 screen (160, 120), then drag the stylus away from the center to steer. The right stick returns to neutral when the screen is released.
-- The touchscreen stick reaches full deflection at approximately 90 pixels from the center on either axis.
+- In Touch Stick mode, the bottom touchscreen controls the Pro Controller's right analog stick. Touch near the center of the 320x240 screen (160, 120), then drag away from the center to steer. The right stick returns to neutral when the screen is released. Full deflection is reached at approximately 90 pixels from center on either axis.
+- In Virtual Pad mode, the lower screen displays touch controls for L/ZL/R/ZR, Minus/Plus, D-Pad, and A/B/X/Y. Only one virtual button can be held by touch at a time; physical buttons can still be used simultaneously.
+- On New 3DS models where IRRST initializes successfully, C-Stick mode supplies the right analog stick. On systems without C-Stick support, select Touch Stick or Virtual Pad instead.
+- Deadzone and sensitivity apply to analog stick input.
 - The default Standard Pro mapping sends A/B/X/Y to the corresponding face buttons, D-Pad to D-Pad, L/R to ZL/ZR, and START/SELECT to +/−. All mappings can be changed in the setup menu.
 
 ## Status
 
-- Experimental project; functionality has not been fully validated on physical Switch and 3DS hardware.
+- Experimental project; the protocol v2 path and new 3DS input/telemetry features still require build and hardware/emulator validation.
 - The virtual Pro Controller is created when the Switch sysmodule boots.
-- The Old 3DS has no built-in C-Stick; the touchscreen provides the right-stick input instead.
-- Gyroscope input is not supported.
+- The Old 3DS has no built-in C-Stick; use Touch Stick or Virtual Pad for right-stick input.
+- The connection screen reports 3DS battery percentage, Wi-Fi signal strength, and top-screen LCD brightness when the relevant system services support those readings.
+- UDP protocol v2 uses sequenced input packets and binary acknowledgements while retaining the legacy v1 receiver for compatibility. See docs/PROTOCOL_V2.md.
+- Gyroscope input is not supported in this implementation.
 
 ## Contributing
 
