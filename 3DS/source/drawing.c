@@ -5,6 +5,7 @@
 #include <3ds.h>
 
 #include "drawing.h"
+#include "theme.h"
 
 static const char fonts[] = { //Fonte 8x8 1BPP
 	0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 //tile:0
