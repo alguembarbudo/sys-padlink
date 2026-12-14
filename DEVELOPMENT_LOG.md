@@ -56,3 +56,11 @@
 - README atualizado para descrever Right Input, Virtual Pad, C-Stick,
   deadzone/sensibilidade e telemetria do 3DS.
 - Incluída referência à especificação UDP v2.
+
+## 2026-12-14 — correção da inicialização UDP no 3DS
+
+- Removida a chamada a `setsockopt(SOL_SOCKET, SO_BROADCAST, ...)` do cliente 3DS.
+- No libctru, `SO_BROADCAST` é definido como `0x0000` e marcado como desnecessário/compatibilidade; enviar essa opção ao serviço SOC podia resultar em `EINVAL`.
+- O broadcast UDP do 3DS não depende dessa chamada.
+- Em caso de falha real no `bind()`, o código agora preserva `errno` antes de fechar o socket.
+- Recompilação e teste de execução desta correção ainda pendentes.
