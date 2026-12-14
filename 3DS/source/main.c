@@ -231,7 +231,7 @@ int main(void)
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
-	// Bind the local client socket to the same UDP port used by the protocol.
+	// Keep the UDP socket bound across discovery and controller packets.
 	clear_app_screens(&settings);
 	draw_app_string(&settings, 10, 10, "PADLINK / AZAHAR CLIENT");
 	draw_app_string(&settings, 10, 30, "Switch: %s", server_ip);
