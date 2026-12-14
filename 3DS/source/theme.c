@@ -21,7 +21,7 @@ static const padlink_palette_t palettes[PADLINK_THEME_COUNT] =
 	/* Light: soft console gray, dark text and restrained Nintendo red. */
 	{
 		{ 233, 236, 239 }, { 244, 246, 248 }, { 220, 225, 231 }, { 180, 188, 198 },
-		{ 31, 36, 43 }, { 92, 102, 114 }, { 230, 0, 18 }, { 255, 255, 255 },
+		{ 31, 36, 43 }, { 92, 102, 114 }, { 230, 0, 18 }, { 31, 36, 43 },
 		{ 250, 218, 222 }, { 20, 139, 99 }, { 0, 115, 160 }, { 191, 198, 207 }
 	},
 	/* Dark: neutral graphite with blue interaction highlights. */
