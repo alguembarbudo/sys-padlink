@@ -225,7 +225,8 @@ int main(void)
 		if (receive_result > 0)
 		{
 			receive_buffer[receive_result] = '\0';
-			snprintf(last_ack, sizeof(last_ack), "%s", receive_buffer);
+			snprintf(last_ack, sizeof(last_ack), "%.*s",
+				(int)sizeof(last_ack) - 1, receive_buffer);
 			rx_count++;
 		}
 		else if (receive_result < 0 && errno != EWOULDBLOCK && errno != EINTR)
