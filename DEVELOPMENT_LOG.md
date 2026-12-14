@@ -75,3 +75,10 @@
 - Registrados datagramas recebidos com IP/porta de origem e resultados dos envios
   de resposta/ACK, com flush imediato do arquivo.
 - Build diagnóstica temporária; ainda não validada em execução no console.
+
+## 2026-12-14 — prioridade para conexão UDP unicast no 3DS
+
+- O cliente 3DS agora lê primeiro `sdmc:/3ds/padlink.ini` e tenta consultar o Switch diretamente pelo IP configurado.
+- A descoberta por broadcast só é usada quando não existe IP estático válido; assim, um erro EACCES (13) no broadcast não interrompe a tentativa de conexão unicast.
+- O painel mantém o resultado real da consulta direta em `SW`, em vez de deixar a mensagem antiga de falha do broadcast aparentar ser o estado da conexão.
+- Build e teste no Azahar/hardware ainda pendentes para esta alteração.
