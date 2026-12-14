@@ -1,0 +1,40 @@
+#ifndef PADLINK_SETTINGS_H
+# define PADLINK_SETTINGS_H
+
+#include <3ds.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#define PADLINK_BUTTON_TARGET_COUNT 14
+#define PADLINK_BUTTON_SOURCE_COUNT 13
+
+typedef enum
+{
+	PADLINK_SOURCE_NONE = 0,
+	PADLINK_SOURCE_A,
+	PADLINK_SOURCE_B,
+	PADLINK_SOURCE_X,
+	PADLINK_SOURCE_Y,
+	PADLINK_SOURCE_L,
+	PADLINK_SOURCE_R,
+	PADLINK_SOURCE_SELECT,
+	PADLINK_SOURCE_START,
+	PADLINK_SOURCE_UP,
+	PADLINK_SOURCE_DOWN,
+	PADLINK_SOURCE_LEFT,
+	PADLINK_SOURCE_RIGHT
+} padlink_button_source_t;
+
+typedef struct
+{
+	u8 profile;
+	u8 touchscreen_right_stick;
+	u8 button_map[PADLINK_BUTTON_TARGET_COUNT];
+} padlink_settings_t;
+
+void padlink_settings_defaults(padlink_settings_t *settings);
+void padlink_settings_load(padlink_settings_t *settings);
+void padlink_settings_save(const padlink_settings_t *settings);
+bool padlink_menu_run(padlink_settings_t *settings);
+
+#endif
