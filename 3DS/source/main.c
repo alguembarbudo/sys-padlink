@@ -263,8 +263,6 @@ int main(void)
 	if (server_ip == NULL)
 		server_ip = readSettings();
 
-	status_probe_ok = probe_switch_status(socket_fd, server_ip,
-		last_ack, sizeof(last_ack));
 	if (server_ip == NULL)
 	{
 		clear_app_screens(&settings);
@@ -276,6 +274,9 @@ int main(void)
 		svcSleepThread(3000000000LL);
 		goto exit;
 	}
+
+	status_probe_ok = probe_switch_status(socket_fd, server_ip,
+		last_ack, sizeof(last_ack));
 
 	clear_app_screens(&settings);
 	// draw_app_string(&settings, 10, 10, "Connecting to %s on port %d...", settings.IPString, settings.port);
