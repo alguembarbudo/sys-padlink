@@ -44,6 +44,9 @@ HiddbgHdlsDeviceInfo	controller_device =
 int								socket_fd = -1;
 struct sockaddr_in				servaddr;
 struct sockaddr_in				cliaddr;
+static socklen_t				cliaddr_len;
+static int					udp_last_discovery_send;
+static int					udp_last_discovery_errno;
 static u32					udp_datagrams_received;
 static u32					udp_input_packets_received;
 static u32					udp_input_acks_sent;
@@ -74,16 +77,24 @@ FILE		*arq = NULL;
 
 static void send_diagnostic_reply(const char *message)
 {
-	sendto(socket_fd, message, strlen(message), 0,
-		(struct sockaddr *)&cliaddr, sizeof(cliaddr));
+	ssize_t sent;
+
+	if (cliaddr_len == 0)
+		cliaddr_len = sizeof(cliaddr);
+	sent = sendto(socket_fd, message, strlen(message), 0,
+		(struct sockaddr *)&cliaddr, cliaddr_len);
+	udp_last_discovery_send = (int)sent;
+	udp_last_discovery_errno = sent < 0 ? errno : 0;
 }
 
 static void send_input_ack(const char *message)
 {
 	ssize_t result;
 
+	if (cliaddr_len == 0)
+		cliaddr_len = sizeof(cliaddr);
 	result = sendto(socket_fd, message, strlen(message), 0,
-		(struct sockaddr *)&cliaddr, sizeof(cliaddr));
+		(struct sockaddr *)&cliaddr, cliaddr_len);
 	udp_last_ack_result = (int)result;
 	udp_last_ack_errno = result < 0 ? errno : 0;
 	if (result >= 0)
@@ -108,7 +119,7 @@ static bool handle_diagnostic_command(const u8 *data, ssize_t size)
 		attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
 			session_id, controller_handle, &attached);
 		snprintf(response, sizeof(response),
-			"PADLINK_STATUS r=%lu i=%lu b=%lu a=%lu n=%lu p=%u at=%u rc=%08X s=%d e=%d",
+			"PADLINK_STATUS r=%lu i=%lu b=%lu a=%lu n=%lu p=%u at=%u rc=%08X s=%d e=%d ds=%d de=%d",
 			(unsigned long)udp_datagrams_received,
 			(unsigned long)udp_input_packets_received,
 			(unsigned long)udp_bad_packets_received,
@@ -117,7 +128,8 @@ static bool handle_diagnostic_command(const u8 *data, ssize_t size)
 			(unsigned int)ntohs(cliaddr.sin_port),
 			attached ? 1U : 0U,
 			(unsigned int)udp_last_apply_result,
-			udp_last_ack_result, udp_last_ack_errno);
+			udp_last_ack_result, udp_last_ack_errno,
+			udp_last_discovery_send, udp_last_discovery_errno);
 		(void)attached;
 		(void)attached_rc;
 		send_diagnostic_reply(response);
@@ -236,8 +248,6 @@ void __appExit(void)
 
 int main(int argc, char *argv[])
 {
-	socklen_t	len = sizeof(cliaddr);
-
 	if (init_flag == 0 || init_all() != 0)
 		return (1);
 
@@ -251,8 +261,10 @@ int main(int argc, char *argv[])
 		u8				receive_buffer[64];
 		packet			new_device_state;
 
+		/* sockaddr length is an in/out parameter: reset it for every peer. */
+		cliaddr_len = sizeof(cliaddr);
 		n = recvfrom(socket_fd, receive_buffer, sizeof(receive_buffer), 0,
-			(struct sockaddr *)&cliaddr, &len);
+			(struct sockaddr *)&cliaddr, &cliaddr_len);
 		if (n < 0)
 		{
 			if (errno == EINTR)
@@ -269,10 +281,22 @@ int main(int argc, char *argv[])
 		if (n == (ssize_t)(sizeof("DISCOVER_SERVER") - 1)
 			&& memcmp(receive_buffer, "DISCOVER_SERVER", sizeof("DISCOVER_SERVER") - 1) == 0)
 		{
-			static const char	discovery_response[] = "Sinal recebido!";
+			char discovery_response[128];
+			int response_size;
+			ssize_t sent;
 
-			sendto(socket_fd, discovery_response, sizeof(discovery_response) - 1,
-				0, (struct sockaddr *)&cliaddr, len);
+			response_size = snprintf(discovery_response, sizeof(discovery_response),
+				"Sinal recebido! r=%lu i=%lu b=%lu a=%lu p=%u at=%u",
+				(unsigned long)udp_datagrams_received,
+				(unsigned long)udp_input_packets_received,
+				(unsigned long)udp_bad_packets_received,
+				(unsigned long)udp_input_acks_sent,
+				(unsigned int)ntohs(cliaddr.sin_port),
+				init_flag ? 1U : 0U);
+			sent = sendto(socket_fd, discovery_response, (size_t)response_size, 0,
+				(struct sockaddr *)&cliaddr, cliaddr_len);
+			udp_last_discovery_send = (int)sent;
+			udp_last_discovery_errno = sent < 0 ? errno : 0;
 			continue ;
 		}
 
