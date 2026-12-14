@@ -64,3 +64,14 @@
 - O broadcast UDP do 3DS não depende dessa chamada.
 - Em caso de falha real no `bind()`, o código agora preserva `errno` antes de fechar o socket.
 - Recompilação e teste de execução desta correção ainda pendentes.
+
+## 2026-12-14 — diagnóstico de inicialização do sysmodule Switch
+
+- Adicionados logs de inicialização para `hiddbgInitialize`, alocação da work buffer,
+  `socketInitialize`, attach da work buffer, criação do dispositivo virtual,
+  criação do socket UDP e `bind()` na porta 6000.
+- Build com `-DDEBUG` grava `sdmc:/sys-padlink-debug.log`, inclusive quando
+  a inicialização falha antes de abrir o socket.
+- Registrados datagramas recebidos com IP/porta de origem e resultados dos envios
+  de resposta/ACK, com flush imediato do arquivo.
+- Build diagnóstica temporária; ainda não validada em execução no console.
