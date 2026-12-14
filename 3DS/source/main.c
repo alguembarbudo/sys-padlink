@@ -28,7 +28,8 @@ static char *readSettings(void)
 	while (fgets(line, sizeof(line), file) != NULL)
 	{
 		start = line;
-		if ((unsigned char)start[0] == 0xEF
+		if (strlen(start) >= 3
+			&& (unsigned char)start[0] == 0xEF
 			&& (unsigned char)start[1] == 0xBB
 			&& (unsigned char)start[2] == 0xBF)
 			start += 3;
