@@ -457,13 +457,21 @@ bool padlink_menu_run(padlink_settings_t *settings)
 	bool editing_mapping = false;
 	bool input_test = false;
 	u32 keys;
+	u32 frame_counter = 0;
 
 	if (settings == NULL)
 		return false;
 	while (aptMainLoop())
 	{
+		bool redraw;
+
+		redraw = (frame_counter == 0);
 		hidScanInput();
 		keys = hidKeysDown();
+		if (keys != 0)
+			redraw = true;
+		if (input_test && (frame_counter % 4) == 0)
+			redraw = true;
 		if (input_test)
 		{
 			if (keys & KEY_B)
@@ -545,11 +553,20 @@ bool padlink_menu_run(padlink_settings_t *settings)
 				}
 			}
 		}
-		draw_menu_frame(settings, selected, editing_mapping,
-			mapping_selected, input_test);
-		gfxFlushBuffers();
+		/*
+		 * The setup menu is static most of the time. Only repaint after input;
+		 * the live input test refreshes at 15 Hz rather than redrawing both
+		 * full framebuffers on every VBlank.
+		 */
+		if (redraw)
+		{
+			draw_menu_frame(settings, selected, editing_mapping,
+				mapping_selected, input_test);
+			gfxFlushBuffers();
+			gfxSwapBuffers();
+		}
 		gspWaitForVBlank();
-		gfxSwapBuffers();
+		frame_counter++;
 	}
 	return false;
 }
