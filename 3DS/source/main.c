@@ -67,26 +67,6 @@ static void clear_app_screens(const padlink_settings_t *settings)
 	}
 }
 
-static void draw_app_string_color(const padlink_settings_t *settings,
-	int x, int y, const padlink_color_t *color, const char *format, ...)
-{
-	gfxScreen_t screens[2] = { GFX_TOP, GFX_BOTTOM };
-	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
-	char line[192];
-	va_list args;
-	int i;
-
-	va_start(args, format);
-	vsnprintf(line, sizeof(line), format, args);
-	va_end(args);
-	for (i = 0; i < 2; i++)
-		if (app_screen_selected(settings, screens[i]))
-			drawStringScreenColor(screens[i], x, y,
-				color->r, color->g, color->b,
-				palette->shadow.r, palette->shadow.g, palette->shadow.b,
-				"%s", line);
-}
-
 static void draw_app_string(const padlink_settings_t *settings,
 	int x, int y, const char *format, ...)
 {
@@ -147,10 +127,23 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 	const padlink_color_t *link_color = rx_count > 0
 		? &palette->positive : &palette->info;
 	const char *link_state = rx_count > 0 ? "CONNECTED" : "WAITING";
+	static const char *skin_names[] =
+		{ "SWITCH PRO", "JOY-CON", "DUALSENSE", "XBOX", "STEAM", "RETRO" };
+	static const char *profile_names[] =
+		{ "STANDARD PRO", "A/B SWAP", "X/Y SWAP" };
 	char ack_line[32];
+	char switch_line[32];
+	unsigned int skin = settings->controller_skin;
+	unsigned int profile = settings->profile;
 
+	if (skin >= PADLINK_CONTROLLER_SKIN_COUNT)
+		skin = 0;
+	if (profile >= 3)
+		profile = 0;
 	snprintf(ack_line, sizeof(ack_line), "%.25s",
 		last_ack != NULL ? last_ack : "NONE");
+	snprintf(switch_line, sizeof(switch_line), "%.28s",
+		switch_status != NULL ? switch_status : "NO STATUS");
 
 	if (app_screen_selected(settings, GFX_TOP))
 	{
@@ -167,9 +160,9 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 		drawControllerScreen(GFX_TOP, 38, 65,
 			settings->controller_skin, settings->profile);
 		app_draw_text(GFX_TOP, 18, 164, &palette->muted, palette,
-			"MODEL: %u  PROFILE: %u",
-			(unsigned int)settings->controller_skin,
-			(unsigned int)settings->profile);
+			"MODEL: %s", skin_names[skin]);
+		app_draw_text(GFX_TOP, 18, 180, &palette->muted, palette,
+			"PROFILE: %s", profile_names[profile]);
 		app_draw_text(GFX_TOP, 18, 181, &palette->muted, palette,
 			"RIGHT STICK: %s",
 			settings->touchscreen_right_stick ? "TOUCHSCREEN" : "DISABLED");
@@ -238,7 +231,9 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 		app_draw_panel(GFX_BOTTOM, 8, 172, 304, 51,
 			"LAST SWITCH RESPONSE", palette);
 		app_draw_text(GFX_BOTTOM, 18, 201, &palette->muted, palette,
-			"%.35s", ack_line);
+			"ACK: %.27s", ack_line);
+		app_draw_text(GFX_BOTTOM, 18, 213, &palette->muted, palette,
+			"SW: %.28s", switch_line);
 	}
 }
 
