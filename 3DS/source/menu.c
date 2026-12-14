@@ -189,15 +189,6 @@ void padlink_settings_save(const padlink_settings_t *settings)
 }
 
 
-static int screen_width(gfxScreen_t screen)
-{
-	u16 width = 0;
-	u16 height = 0;
-
-	gfxGetFramebuffer(screen, GFX_LEFT, &width, &height);
-	return height;
-}
-
 static void draw_text_color(gfxScreen_t screen, int x, int y,
 	const padlink_color_t *color, const padlink_palette_t *palette,
 	const char *format, ...)

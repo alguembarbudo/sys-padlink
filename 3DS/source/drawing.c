@@ -284,8 +284,7 @@ void drawControllerScreen(gfxScreen_t screen, int x, int y,
 {
 	padlink_color_t shell, edge, detail, button, face_a, face_b, face_x, face_y;
 	padlink_color_t dark = { 17, 19, 24 };
-	padlink_color_t white = { 220, 224, 231 };
-	padlink_color_t accent = { 230, 0, 18 };
+		padlink_color_t accent = { 230, 0, 18 };
 	padlink_color_t cyan = { 34, 177, 220 };
 	padlink_color_t red = { 232, 48, 58 };
 	padlink_color_t green = { 65, 190, 110 };
@@ -345,6 +344,19 @@ void drawControllerScreen(gfxScreen_t screen, int x, int y,
 	}
 	else if (skin == 4)
 	{
+		/* Steam-style dark shell and twin central trackpads. */
+		shell = (padlink_color_t){ 38, 43, 50 };
+		edge = (padlink_color_t){ 96, 104, 116 };
+		detail = (padlink_color_t){ 15, 18, 23 };
+		button = (padlink_color_t){ 105, 114, 128 };
+		face_a = (padlink_color_t){ 70, 174, 135 };
+		face_b = (padlink_color_t){ 91, 144, 205 };
+		face_x = (padlink_color_t){ 91, 144, 205 };
+		face_y = (padlink_color_t){ 70, 174, 135 };
+	}
+	else if (skin == 5)
+	{
+		/* Retro pad: light silver shell and four bright face buttons. */
 		shell = (padlink_color_t){ 166, 169, 175 };
 		edge = (padlink_color_t){ 210, 213, 218 };
 		detail = (padlink_color_t){ 58, 62, 70 };
@@ -405,6 +417,18 @@ void drawControllerScreen(gfxScreen_t screen, int x, int y,
 		profile == 1, &accent);
 	draw_ui_face_button(screen, yx, yy, 8, &detail, &face_y,
 		profile == 2, &accent);
+	/* Additional trackpad hints on the Steam-style visual shell. */
+	if (skin == 4)
+	{
+		draw_ui_disc(screen, x + 94, y + 36, 7,
+			detail.r, detail.g, detail.b);
+		draw_ui_disc(screen, x + 94, y + 36, 4,
+			button.r, button.g, button.b);
+		draw_ui_disc(screen, x + 94, y + 60, 7,
+			detail.r, detail.g, detail.b);
+		draw_ui_disc(screen, x + 94, y + 60, 4,
+			button.r, button.g, button.b);
+	}
 	/* + and - indicators. */
 	drawBoxScreen(screen, x + 101, y + 25, 8, 2,
 		detail.r, detail.g, detail.b);
