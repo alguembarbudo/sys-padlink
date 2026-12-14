@@ -246,7 +246,14 @@ int main(int argc, char *argv[])
 		}
 
 		if (n != (ssize_t)sizeof(packet))
+		{
+			char response[96];
+
+			snprintf(response, sizeof(response),
+				"PADLINK_BAD_PACKET size=%ld", (long)n);
+			send_diagnostic_reply(response);
 			continue ;
+		}
 		memcpy(&new_device_state, receive_buffer, sizeof(packet));
 
 		// if (new_device_state.magic_number != MAGIC_NUMBER)
