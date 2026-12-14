@@ -40,6 +40,155 @@ static const char *source_names[PADLINK_BUTTON_SOURCE_COUNT] =
 	"UP", "DOWN", "LEFT", "RIGHT"
 };
 
+static void apply_profile(padlink_settings_t *settings, u8 profile)
+{
+	static const u8 standard[PADLINK_BUTTON_TARGET_COUNT] =
+	{
+		PADLINK_SOURCE_A, PADLINK_SOURCE_B, PADLINK_SOURCE_X, PADLINK_SOURCE_Y,
+		PADLINK_SOURCE_NONE, PADLINK_SOURCE_NONE, PADLINK_SOURCE_L, PADLINK_SOURCE_R,
+		PADLINK_SOURCE_START, PADLINK_SOURCE_SELECT,
+		PADLINK_SOURCE_UP, PADLINK_SOURCE_DOWN,
+		PADLINK_SOURCE_LEFT, PADLINK_SOURCE_RIGHT
+	};
+
+	if (profile >= 3)
+		profile = 0;
+	memcpy(settings->button_map, standard, sizeof(standard));
+	if (profile == 1)
+	{
+		settings->button_map[0] = PADLINK_SOURCE_B;
+		settings->button_map[1] = PADLINK_SOURCE_A;
+	}
+	else if (profile == 2)
+	{
+		settings->button_map[2] = PADLINK_SOURCE_Y;
+		settings->button_map[3] = PADLINK_SOURCE_X;
+	}
+	settings->profile = profile;
+	settings->custom_mapping = 0;
+}
+
+void padlink_settings_defaults(padlink_settings_t *settings)
+{
+	if (settings == NULL)
+		return ;
+	memset(settings, 0, sizeof(*settings));
+	settings->touchscreen_right_stick = 1;
+	settings->menu_display = PADLINK_MENU_DISPLAY_BOTH;
+	settings->blackout_unused = 0;
+	settings->theme = PADLINK_THEME_NINTENDO;
+	settings->controller_skin = 0;
+	apply_profile(settings, 0);
+}
+
+void padlink_settings_load(padlink_settings_t *settings)
+{
+	FILE *file;
+	char line[160];
+	char *token;
+	unsigned int parsed_value;
+	unsigned int index;
+	unsigned long parsed;
+	u8 saved_map[PADLINK_BUTTON_TARGET_COUNT];
+	bool map_loaded = false;
+
+	if (settings == NULL)
+		return ;
+	file = fopen(SETTINGS_PATH, "r");
+	if (file == NULL)
+		return ;
+	while (fgets(line, sizeof(line), file) != NULL)
+	{
+		if (strncmp(line, "profile=", 8) == 0)
+		{
+			if (sscanf(line + 8, "%u", &parsed_value) == 1 && parsed_value < 3)
+				settings->profile = (u8)parsed_value;
+		}
+		else if (strncmp(line, "touchscreen_right_stick=", 24) == 0)
+		{
+			if (sscanf(line + 24, "%u", &parsed_value) == 1)
+				settings->touchscreen_right_stick = parsed_value ? 1 : 0;
+		}
+		else if (strncmp(line, "custom_mapping=", 15) == 0)
+		{
+			if (sscanf(line + 15, "%u", &parsed_value) == 1)
+				settings->custom_mapping = parsed_value ? 1 : 0;
+		}
+		else if (strncmp(line, "menu_display=", 13) == 0)
+		{
+			if (sscanf(line + 13, "%u", &parsed_value) == 1
+				&& parsed_value <= PADLINK_MENU_DISPLAY_BOTTOM)
+				settings->menu_display = (u8)parsed_value;
+		}
+		else if (strncmp(line, "theme=", 6) == 0)
+		{
+			if (sscanf(line + 6, "%u", &parsed_value) == 1
+				&& parsed_value < PADLINK_THEME_COUNT)
+				settings->theme = (u8)parsed_value;
+		}
+		else if (strncmp(line, "controller_skin=", 16) == 0)
+		{
+			if (sscanf(line + 16, "%u", &parsed_value) == 1
+				&& parsed_value < PADLINK_CONTROLLER_SKIN_COUNT)
+				settings->controller_skin = (u8)parsed_value;
+		}
+		else if (strncmp(line, "blackout_unused=", 16) == 0)
+		{
+			if (sscanf(line + 16, "%u", &parsed_value) == 1)
+				settings->blackout_unused = parsed_value ? 1 : 0;
+		}
+		else if (strncmp(line, "map=", 4) == 0)
+		{
+			index = 0;
+			token = strtok(line + 4, ",\r\n");
+			while (token != NULL && index < PADLINK_BUTTON_TARGET_COUNT)
+			{
+				parsed = strtoul(token, NULL, 10);
+				if (parsed >= PADLINK_BUTTON_SOURCE_COUNT)
+					break ;
+				saved_map[index++] = (u8)parsed;
+				token = strtok(NULL, ",\r\n");
+			}
+			if (index == PADLINK_BUTTON_TARGET_COUNT)
+				map_loaded = true;
+			else
+				map_loaded = false;
+		}
+	}
+	fclose(file);
+	if (map_loaded)
+		memcpy(settings->button_map, saved_map, sizeof(saved_map));
+	else
+		apply_profile(settings, settings->profile);
+}
+
+void padlink_settings_save(const padlink_settings_t *settings)
+{
+	FILE *file;
+	unsigned int i;
+
+	if (settings == NULL)
+		return ;
+	file = fopen(SETTINGS_PATH, "w");
+	if (file == NULL)
+		return ;
+	fprintf(file, "profile=%u\n", (unsigned int)settings->profile);
+	fprintf(file, "touchscreen_right_stick=%u\n",
+		(unsigned int)settings->touchscreen_right_stick);
+	fprintf(file, "custom_mapping=%u\n", (unsigned int)settings->custom_mapping);
+	fprintf(file, "menu_display=%u\n", (unsigned int)settings->menu_display);
+	fprintf(file, "blackout_unused=%u\n", (unsigned int)settings->blackout_unused);
+	fprintf(file, "theme=%u\n", (unsigned int)settings->theme);
+	fprintf(file, "controller_skin=%u\n", (unsigned int)settings->controller_skin);
+	fprintf(file, "map=");
+	for (i = 0; i < PADLINK_BUTTON_TARGET_COUNT; i++)
+		fprintf(file, "%s%u", i == 0 ? "" : ",",
+			(unsigned int)settings->button_map[i]);
+	fprintf(file, "\n");
+	fclose(file);
+}
+
+
 static int screen_width(gfxScreen_t screen)
 {
 	u16 width = 0;
