@@ -9,6 +9,7 @@
 #include "drawing.h"
 #include "wireless.h"
 #include "protocol.h"
+#include "settings.h"
 
 // Read and validate the server IPv4 address from the SD card.
 // Accept a UTF-8 BOM and surrounding whitespace so files saved by common
@@ -58,6 +59,10 @@ static char *readSettings(void)
 int main(void)
 {
 	char		*server_ip = NULL;
+	padlink_settings_t settings;
+	u32		*soc_buffer = NULL;
+	int		fs_initialized = 0;
+	int		soc_initialized = 0;
 	u32		frame_counter = 0;
 	u32		tx_count = 0;
 	u32		rx_count = 0;
@@ -77,28 +82,36 @@ int main(void)
 	gfxSwapBuffers();
 
 	fsInit();
+	fs_initialized = 1;
+
+	// Load saved controller preferences and show the native 3DS setup menu
+	// before starting the network client.
+	padlink_settings_defaults(&settings);
+	padlink_settings_load(&settings);
+	if (!padlink_menu_run(&settings))
+		goto exit;
+	padlink_settings_save(&settings);
 
 	clearScreen();
 	drawString(10, 10, "Initialising SOC...");
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
-	// Initialise SOC with a page-aligned context buffer.
+	// Initialise SOC only after the user confirms the selected profile.
+	soc_buffer = (u32 *)memalign(0x1000, 0x100000);
+	if (soc_buffer == NULL || R_FAILED(socInit(soc_buffer, 0x100000)))
 	{
-		u32 *soc_buffer = (u32 *)memalign(0x1000, 0x100000);
-
-		if (soc_buffer == NULL || R_FAILED(socInit(soc_buffer, 0x100000)))
-		{
-			free(soc_buffer);
-			clearScreen();
-			drawString(10, 10, "SOC initialisation failed.");
-			drawString(10, 30, "Press START + SELECT to exit.");
-			gfxFlushBuffers();
-			gfxSwapBuffers();
-			svcSleepThread(2000000000LL);
-			goto exit;
-		}
+		free(soc_buffer);
+		soc_buffer = NULL;
+		clearScreen();
+		drawString(10, 10, "SOC initialisation failed.");
+		drawString(10, 30, "Press START + SELECT to exit.");
+		gfxFlushBuffers();
+		gfxSwapBuffers();
+		svcSleepThread(2000000000LL);
+		goto exit;
 	}
+	soc_initialized = 1;
 
 	while (aptMainLoop()) /* Wait for WiFi; break when WiFiStatus is truthy */
 	{
@@ -189,7 +202,8 @@ int main(void)
 		hidTouchRead(&touch);
 
 		packet_payload_input = transform_input_for_switch(
-			keys, circlePad, touch, (keys & KEY_TOUCH) != 0);
+			keys, circlePad, touch,
+			(keys & KEY_TOUCH) != 0, &settings);
 
 		packet_input.magic_number = MAGIC_NUMBER;
 		packet_input.packet_size = sizeof(packet);
@@ -232,8 +246,9 @@ int main(void)
 				packet_payload_input.analog_right_x,
 				packet_payload_input.analog_right_y);
 			drawString(8, 108, "%s", last_ack);
-			drawString(8, 128, "Touch center, then drag to aim.");
-			drawString(8, 144, "Release touch to center right stick.");
+			drawString(8, 128, "TOUCH RIGHT STICK: %s",
+				settings.touchscreen_right_stick ? "ON" : "OFF");
+			drawString(8, 144, "Touch center, drag to aim.");
 			drawString(8, 164, "START + SELECT: exit");
 			gfxFlushBuffers();
 			gfxSwapBuffers();
@@ -255,9 +270,12 @@ int main(void)
 //
 // 	send_input(socket_fd, server_ip, packet_input);
 
-	// Daqui para baixo para tudo e fecha
-	SOCU_ShutdownSockets();
-	fsExit();
+	// Shut down only services that were successfully initialised.
+	if (soc_initialized)
+		socExit();
+	free(soc_buffer);
+	if (fs_initialized)
+		fsExit();
 
 	gfxExit();
 	acExit();
