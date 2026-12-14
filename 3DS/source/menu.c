@@ -331,9 +331,6 @@ static void draw_main_menu_on_screen(const padlink_settings_t *settings,
 					settings->blackout_unused ? "ON" : "OFF");
 				break ;
 			case 6:
-				draw_menu_row_text(settings, screen, i == selected, 14, y, "INPUT TEST");
-				break ;
-			case 6:
 				snprintf(line, sizeof(line), "THEME: %s", padlink_theme_name(settings->theme));
 				draw_menu_row_text(settings, screen, i == selected, 14, y, "%s", line);
 				break ;
