@@ -8,12 +8,21 @@ struct sockaddr_in	server_addr;
 int	open_socket(int port)
 {
 	int		sock;
+	int broadcast_enabled = 1;
 	struct sockaddr_in	local_addr;
 
 	sock = socket(AF_INET, SOCK_DGRAM, 0);
 	if (sock < 0)
 		return (-1);
-	memset(&local_addr, 0, sizeof(local_addr));
+	
+    if (setsockopt(sock, SOL_SOCKET, SO_BROADCAST,
+        &broadcast_enabled, sizeof(broadcast_enabled)) < 0)
+    {
+        int saved_errno = errno;
+        close(sock);
+        errno = saved_errno;
+        return (-1);
+    }memset(&local_addr, 0, sizeof(local_addr));
 	local_addr.sin_family = AF_INET;
 	local_addr.sin_port = htons(port);
 	local_addr.sin_addr.s_addr = htonl(INADDR_ANY);
