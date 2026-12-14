@@ -53,6 +53,7 @@ struct __attribute__((__packed__)) packet
 };
 
 // functions
-payload	transform_input_for_switch(u32 keys, circlePosition circle_pad);
+payload	transform_input_for_switch(u32 keys, circlePosition circle_pad,
+		touchPosition touch, bool touch_active);
 
 #endif
