@@ -76,10 +76,9 @@ static void fill_theme_screen(const padlink_settings_t *settings,
 	gfxScreen_t screen)
 {
 	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
-	u16 width = 0;
 	u16 height = 0;
 
-	gfxGetFramebuffer(screen, GFX_LEFT, &width, &height);
+	gfxGetFramebuffer(screen, GFX_LEFT, NULL, &height);
 	clearScreenOn(screen);
 	drawBoxScreen(screen, 0, 0, height, 240,
 		palette->background.r, palette->background.g, palette->background.b);
@@ -104,7 +103,6 @@ static gfxScreen_t inactive_screen(const padlink_settings_t *settings)
 static void draw_inactive_screen(const padlink_settings_t *settings)
 {
 	gfxScreen_t screen;
-	u16 width = 0;
 	u16 height = 0;
 	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
 
@@ -114,7 +112,7 @@ static void draw_inactive_screen(const padlink_settings_t *settings)
 	fill_theme_screen(settings, screen);
 	if (settings->blackout_unused)
 		return ;
-	gfxGetFramebuffer(screen, GFX_LEFT, &width, &height);
+	gfxGetFramebuffer(screen, GFX_LEFT, NULL, &height);
 	drawBoxScreen(screen, 8, 8, height - 16, 26,
 		palette->header.r, palette->header.g, palette->header.b);
 	draw_theme_text(settings, screen, 16, 17, "SYS-PADLINK");
@@ -269,10 +267,9 @@ static void draw_menu_header(const padlink_settings_t *settings,
 	gfxScreen_t screen, const char *title)
 {
 	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
-	u16 width = 0;
 	u16 height = 0;
 
-	gfxGetFramebuffer(screen, GFX_LEFT, &width, &height);
+	gfxGetFramebuffer(screen, GFX_LEFT, NULL, &height);
 	fill_theme_screen(settings, screen);
 	drawBoxScreen(screen, 4, 4, height - 8, 232,
 		palette->border.r, palette->border.g, palette->border.b);
