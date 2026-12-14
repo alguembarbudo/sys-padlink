@@ -42,11 +42,19 @@ The 3DS Makefile builds `padlink.3dsx` (and `padlink.smdh` metadata).
 
 There is no on-screen pairing process or pairing screen.
 
+### Controls
+
+- The 3DS Circle Pad controls the Pro Controller's left analog stick.
+- The bottom touchscreen controls the Pro Controller's right analog stick. Touch near the center of the 320x240 screen (160, 120), then drag the stylus away from the center to steer. The right stick returns to neutral when the screen is released.
+- The touchscreen stick reaches full deflection at approximately 90 pixels from the center on either axis.
+- The 3DS A/B/X/Y buttons map to the corresponding Pro Controller face buttons; D-Pad maps to D-Pad; L/R map to ZL/ZR; START/SELECT map to +/−.
+
 ## Status
 
-- Experimental project; functionality has not been tested on physical Switch or 3DS hardware.
-- The virtual controller is created when the Switch sysmodule boots.
-- C-Stick, touch input, and gyroscope input are not supported.
+- Experimental project; functionality has not been fully validated on physical Switch and 3DS hardware.
+- The virtual Pro Controller is created when the Switch sysmodule boots.
+- The Old 3DS has no built-in C-Stick; the touchscreen provides the right-stick input instead.
+- Gyroscope input is not supported.
 
 ## Contributing
 
