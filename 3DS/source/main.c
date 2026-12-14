@@ -231,7 +231,8 @@ int main(void)
 	u32		frame_counter = 0;
 	u32		tx_count = 0;
 	u32		rx_count = 0;
-	char		last_ack[96] = "Waiting for Switch";
+	char		last_ack[96] = "Waiting for input ACK";
+	char		switch_status[96] = "STATUS: NOT QUERIED";
 	char		receive_buffer[128];
 	bool		status_probe_ok = false;
 
@@ -339,7 +340,7 @@ int main(void)
 	}
 
 	status_probe_ok = probe_switch_status(socket_fd, server_ip,
-		last_ack, sizeof(last_ack));
+		switch_status, sizeof(switch_status));
 
 	clear_app_screens(&settings);
 	// draw_app_string(&settings, 10, 10, "Connecting to %s on port %d...", settings.IPString, settings.port);
@@ -393,7 +394,7 @@ int main(void)
 		}
 
 		/* Send an occasional Switch-side counter request without blocking input. */
-		if (frame_counter > 0 && (frame_counter % 120) == 0)
+		if (frame_counter > 0 && (frame_counter % 60) == 0)
 		{
 			if (send_switch_status_query(socket_fd, server_ip) < 0)
 				snprintf(last_ack, sizeof(last_ack), "STATUS SEND ERROR %d", errno);
@@ -409,10 +410,17 @@ int main(void)
 		if (receive_result > 0)
 		{
 			receive_buffer[receive_result] = '\0';
-			snprintf(last_ack, sizeof(last_ack), "%.*s",
-				(int)sizeof(last_ack) - 1, receive_buffer);
 			rx_count++;
-			status_probe_ok = true;
+			if (strncmp(receive_buffer, "PADLINK_STATUS",
+				sizeof("PADLINK_STATUS") - 1) == 0)
+			{
+				snprintf(switch_status, sizeof(switch_status), "%.*s",
+					(int)sizeof(switch_status) - 1, receive_buffer);
+				status_probe_ok = true;
+			}
+			else
+				snprintf(last_ack, sizeof(last_ack), "%.*s",
+					(int)sizeof(last_ack) - 1, receive_buffer);
 		}
 		else if (receive_result < 0 && errno != EWOULDBLOCK
 			&& errno != EAGAIN && errno != EINTR)
@@ -437,13 +445,14 @@ int main(void)
 				status_probe_ok ? &padlink_theme_get(settings.theme)->positive
 					: &padlink_theme_get(settings.theme)->muted,
 				"SWITCH UDP: %s", status_probe_ok ? "REPLY OK" : "NO REPLY");
-			draw_app_string(&settings, 8, 124, "LAST: %.33s", last_ack);
-			draw_app_string(&settings, 8, 140, "%.38s",
-				strlen(last_ack) > 33 ? last_ack + 33 : "");
-			draw_app_string(&settings, 8, 160, "TOUCH RIGHT STICK: %s",
+			draw_app_string(&settings, 8, 124, "SW: %.35s", switch_status);
+			draw_app_string(&settings, 8, 140, "%.35s",
+				strlen(switch_status) > 35 ? switch_status + 35 : "");
+			draw_app_string(&settings, 8, 160, "ACK: %.35s", last_ack);
+			draw_app_string(&settings, 8, 180, "TOUCH RIGHT STICK: %s",
 				settings.touchscreen_right_stick ? "ON" : "OFF");
-			draw_app_string(&settings, 8, 176, "Touch center, drag to aim.");
-			draw_app_string(&settings, 8, 196, "START + SELECT: exit");
+			draw_app_string(&settings, 8, 196, "Touch center, drag to aim.");
+			draw_app_string(&settings, 8, 216, "START + SELECT: exit");
 			gfxFlushBuffers();
 			gfxSwapBuffers();
 		}
