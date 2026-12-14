@@ -43,3 +43,10 @@
 - Normalizada a indentação dos blocos de handshake e recepção v2 no Switch.
 - A leitura do brilho é informativa; o app não altera a configuração do console.
 - Build e testes em dispositivo/emulador ainda pendentes.
+
+## 2026-12-14 — revisão do formato v2
+
+- Acrescentadas verificações de compilação para garantir pacote V2 de 28 bytes
+  e ACK de 8 bytes nos headers 3DS e Switch.
+- Indicador superior diferencia descoberta automática do IP configurado.
+- API de bateria confirmada como percentual; leitura LCD permanece informativa.

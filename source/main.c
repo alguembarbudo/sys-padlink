@@ -312,7 +312,7 @@ int main(int argc, char *argv[])
 		if (handle_diagnostic_command(receive_buffer, n))
 			continue ;
 
-			if (n == (ssize_t)sizeof(packet_v2))
+		if (n == (ssize_t)sizeof(packet_v2))
 		{
 			packet_v2 state = {0};
 			s16 sequence_delta;

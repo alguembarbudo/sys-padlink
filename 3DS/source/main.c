@@ -247,7 +247,8 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 		app_draw_text(GFX_TOP, 260, 145, &palette->muted, palette,
 			"RX  %lu", (unsigned long)rx_count);
 		app_draw_text(GFX_TOP, 260, 163, &palette->muted, palette,
-			"WIFI %u/3", (unsigned int)wifi_strength);
+			"%s WIFI %u/3", discovery_ok ? "DISC" : "IP",
+			(unsigned int)wifi_strength);
 		if (battery_valid)
 			app_draw_text(GFX_TOP, 260, 180, &palette->muted, palette,
 				"BAT %u%%", (unsigned int)battery_level);

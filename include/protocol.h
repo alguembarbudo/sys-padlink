@@ -109,6 +109,13 @@ struct __attribute__((__packed__)) packet_v2_ack
     u16 sequence;
     u16 result;
 };
+ 
+/* Wire-format guards: V2 packet must be 28 bytes and ACK 8 bytes. */
+typedef char padlink_packet_v2_size_check[
+    sizeof(packet_v2) == 28 ? 1 : -1];
+typedef char padlink_packet_v2_ack_size_check[
+    sizeof(packet_v2_ack) == 8 ? 1 : -1];
+
 
 
 //----------------------------------------------------------------------------//
