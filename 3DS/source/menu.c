@@ -74,6 +74,7 @@ void padlink_settings_load(padlink_settings_t *settings)
 	unsigned int touch;
 	unsigned int index;
 	unsigned long parsed;
+	bool map_loaded = false;
 
 	if (settings == NULL)
 		return ;
@@ -112,9 +113,13 @@ void padlink_settings_load(padlink_settings_t *settings)
 			}
 			if (index != PADLINK_BUTTON_TARGET_COUNT)
 				padlink_settings_defaults(settings);
+			else
+				map_loaded = true;
 		}
 	}
 	fclose(file);
+	if (!map_loaded)
+		apply_profile(settings, settings->profile);
 }
 
 void padlink_settings_save(const padlink_settings_t *settings)
