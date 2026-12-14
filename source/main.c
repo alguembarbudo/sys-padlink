@@ -284,15 +284,19 @@ int main(int argc, char *argv[])
 			char discovery_response[128];
 			int response_size;
 			ssize_t sent;
+			bool attached = false;
+			Result attached_rc;
 
+			attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
+				session_id, controller_handle, &attached);
 			response_size = snprintf(discovery_response, sizeof(discovery_response),
-				"Sinal recebido! r=%lu i=%lu b=%lu a=%lu p=%u at=%u",
+				"Sinal recebido! r=%lu i=%lu b=%lu a=%lu p=%u at=%u rc=%08X",
 				(unsigned long)udp_datagrams_received,
 				(unsigned long)udp_input_packets_received,
 				(unsigned long)udp_bad_packets_received,
 				(unsigned long)udp_input_acks_sent,
 				(unsigned int)ntohs(cliaddr.sin_port),
-				init_flag ? 1U : 0U);
+				attached ? 1U : 0U, (unsigned int)attached_rc);
 			sent = sendto(socket_fd, discovery_response, (size_t)response_size, 0,
 				(struct sockaddr *)&cliaddr, cliaddr_len);
 			udp_last_discovery_send = (int)sent;
