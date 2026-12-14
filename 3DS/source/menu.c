@@ -10,20 +10,23 @@
 #include "theme.h"
 
 #define SETTINGS_PATH "sdmc:/3ds/padlink.cfg"
+#define MENU_ITEM_COUNT 11
+#define CARD_Y 61
+#define CARD_STEP 32
+#define CARD_HEIGHT 28
+#define CARD_WIDTH 150
 
 static const char *profile_names[] =
 {
-	"STANDARD PRO",
-	"A / B SWAP",
-	"X / Y SWAP"
+	"STANDARD PRO", "A / B SWAP", "X / Y SWAP"
 };
 
-static const char *display_names[] =
+static const char *skin_names[PADLINK_CONTROLLER_SKIN_COUNT] =
 {
-	"BOTH",
-	"TOP",
-	"BOTTOM"
+	"SWITCH PRO", "JOY-CON", "DUALSENSE", "XBOX", "STEAM", "RETRO"
 };
+
+static const char *display_names[] = { "BOTH", "TOP", "BOTTOM" };
 
 static const char *target_names[PADLINK_BUTTON_TARGET_COUNT] =
 {
@@ -37,42 +40,44 @@ static const char *source_names[PADLINK_BUTTON_SOURCE_COUNT] =
 	"UP", "DOWN", "LEFT", "RIGHT"
 };
 
-static void draw_theme_text_v(const padlink_settings_t *settings,
-	gfxScreen_t screen, int x, int y, const padlink_color_t *color,
-	const char *format, va_list args)
+static int screen_width(gfxScreen_t screen)
 {
-	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
-	char line[256];
+	u16 width = 0;
+	u16 height = 0;
 
-	vsnprintf(line, sizeof(line), format, args);
-	drawStringScreenColor(screen, x, y, color->r, color->g, color->b,
-		palette->shadow.r, palette->shadow.g, palette->shadow.b, "%s", line);
+	gfxGetFramebuffer(screen, GFX_LEFT, &width, &height);
+	return height;
 }
 
-static void draw_theme_text(const padlink_settings_t *settings,
+static void draw_text_color(gfxScreen_t screen, int x, int y,
+	const padlink_color_t *color, const padlink_palette_t *palette,
+	const char *format, ...)
+{
+	char line[192];
+	va_list args;
+
+	va_start(args, format);
+	vsnprintf(line, sizeof(line), format, args);
+	va_end(args);
+	drawStringScreenColor(screen, x, y, color->r, color->g, color->b,
+		palette->shadow.r, palette->shadow.g, palette->shadow.b,
+		"%s", line);
+}
+
+static void draw_text(const padlink_settings_t *settings,
 	gfxScreen_t screen, int x, int y, const char *format, ...)
 {
 	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
+	char line[192];
 	va_list args;
 
 	va_start(args, format);
-	draw_theme_text_v(settings, screen, x, y, &palette->text, format, args);
+	vsnprintf(line, sizeof(line), format, args);
 	va_end(args);
+	draw_text_color(screen, x, y, &palette->text, palette, "%s", line);
 }
 
-static void draw_menu_row_text(const padlink_settings_t *settings,
-	gfxScreen_t screen, bool selected, int x, int y, const char *format, ...)
-{
-	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
-	va_list args;
-
-	va_start(args, format);
-	draw_theme_text_v(settings, screen, x, y,
-		selected ? &palette->selected_text : &palette->text, format, args);
-	va_end(args);
-}
-
-static void fill_theme_screen(const padlink_settings_t *settings,
+static void clear_theme_screen(const padlink_settings_t *settings,
 	gfxScreen_t screen)
 {
 	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
@@ -81,373 +86,230 @@ static void fill_theme_screen(const padlink_settings_t *settings,
 		palette->background.g, palette->background.b);
 }
 
-static bool screen_is_selected(const padlink_settings_t *settings,
+static void draw_panel(const padlink_settings_t *settings, gfxScreen_t screen,
+	int x, int y, int width, int height, const char *title)
+{
+	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
+
+	drawBoxScreen(screen, x, y, width, height,
+		palette->border.r, palette->border.g, palette->border.b);
+	drawBoxScreen(screen, x + 1, y + 1, width - 2, height - 2,
+		palette->panel.r, palette->panel.g, palette->panel.b);
+	drawBoxScreen(screen, x + 1, y + 1, width - 2, 20,
+		palette->header.r, palette->header.g, palette->header.b);
+	draw_text(settings, screen, x + 8, y + 7, "%s", title);
+}
+
+static void draw_dashboard(const padlink_settings_t *settings,
 	gfxScreen_t screen)
 {
-	if (settings->menu_display == PADLINK_MENU_DISPLAY_BOTH)
-		return true;
-	if (settings->menu_display == PADLINK_MENU_DISPLAY_TOP)
-		return screen == GFX_TOP;
-	return screen == GFX_BOTTOM;
-}
-
-static gfxScreen_t inactive_screen(const padlink_settings_t *settings)
-{
-	return settings->menu_display == PADLINK_MENU_DISPLAY_TOP
-		? GFX_BOTTOM : GFX_TOP;
-}
-
-static void draw_inactive_screen(const padlink_settings_t *settings)
-{
-	gfxScreen_t screen;
-	u16 height = 0;
 	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
 
-	if (settings->menu_display == PADLINK_MENU_DISPLAY_BOTH)
-		return ;
-	screen = inactive_screen(settings);
-	fill_theme_screen(settings, screen);
-	if (settings->blackout_unused)
-		return ;
-	gfxGetFramebuffer(screen, GFX_LEFT, NULL, &height);
-	drawBoxScreen(screen, 8, 8, height - 16, 26,
-		palette->header.r, palette->header.g, palette->header.b);
-	draw_theme_text(settings, screen, 16, 17, "SYS-PADLINK");
-	draw_theme_text(settings, screen, 14, 60, "MENU ON %s SCREEN",
-		settings->menu_display == PADLINK_MENU_DISPLAY_TOP ? "TOP" : "BOTTOM");
-	draw_theme_text(settings, screen, 14, 84, "Use the other display");
-	draw_theme_text(settings, screen, 14, 100, "for controller setup.");
-	draw_theme_text(settings, screen, 14, 144, "BLACKOUT UNUSED: OFF");
+	clear_theme_screen(settings, screen);
+	drawBoxScreen(screen, 0, 0, 400, 4,
+		palette->accent.r, palette->accent.g, palette->accent.b);
+	draw_text(settings, screen, 10, 9, "SYS-PADLINK");
+	draw_text_color(screen, 116, 9, &palette->muted, palette,
+		"3DS  <->  SWITCH PRO CONTROLLER");
+	draw_text_color(screen, 337, 9, &palette->positive, palette, "READY");
+
+	draw_panel(settings, screen, 8, 31, 236, 177, "ACTIVE CONTROLLER");
+	drawControllerScreen(screen, 39, 67, settings->controller_skin,
+		settings->profile);
+	draw_text_color(screen, 19, 164, &palette->muted, palette,
+		"MODEL: %s", skin_names[settings->controller_skin]);
+	draw_text_color(screen, 19, 180, &palette->muted, palette,
+		"PROFILE: %s", profile_names[settings->profile]);
+	draw_text_color(screen, 19, 195, &palette->muted, palette,
+		"BUTTON MAP: %s", settings->custom_mapping ? "CUSTOM" : "PRESET");
+
+	draw_panel(settings, screen, 250, 31, 142, 177, "CONNECTION");
+	draw_text_color(screen, 264, 65, &palette->positive, palette,
+		"NOT STARTED");
+	draw_text_color(screen, 264, 83, &palette->muted, palette,
+		"READY TO CONNECT");
+	drawBoxScreen(screen, 263, 105, 116, 1,
+		palette->border.r, palette->border.g, palette->border.b);
+	draw_text(settings, screen, 264, 118, "VIRTUAL PAD");
+	draw_text_color(screen, 264, 135, &palette->muted, palette,
+		"SWITCH PRO");
+	draw_text(settings, screen, 264, 158, "RIGHT STICK");
+	draw_text_color(screen, 264, 175, &palette->muted, palette,
+		"%s", settings->touchscreen_right_stick ? "TOUCH ON" : "TOUCH OFF");
+	draw_text_color(screen, 264, 192, &palette->muted, palette,
+		"UDP: 6000");
+	draw_text_color(screen, 10, 222, &palette->muted, palette,
+		"SELECT WITH STYLUS OR D-PAD   |   A: CONFIRM");
 }
 
-static void apply_profile(padlink_settings_t *settings, u8 profile)
-{
-	static const u8 standard[PADLINK_BUTTON_TARGET_COUNT] =
-	{
-		PADLINK_SOURCE_A, PADLINK_SOURCE_B, PADLINK_SOURCE_X, PADLINK_SOURCE_Y,
-		PADLINK_SOURCE_NONE, PADLINK_SOURCE_NONE, PADLINK_SOURCE_L, PADLINK_SOURCE_R,
-		PADLINK_SOURCE_START, PADLINK_SOURCE_SELECT,
-		PADLINK_SOURCE_UP, PADLINK_SOURCE_DOWN,
-		PADLINK_SOURCE_LEFT, PADLINK_SOURCE_RIGHT
-	};
-
-	if (profile >= 3)
-		profile = 0;
-	memcpy(settings->button_map, standard, sizeof(standard));
-	if (profile == 1)
-	{
-		settings->button_map[0] = PADLINK_SOURCE_B;
-		settings->button_map[1] = PADLINK_SOURCE_A;
-	}
-	else if (profile == 2)
-	{
-		settings->button_map[2] = PADLINK_SOURCE_Y;
-		settings->button_map[3] = PADLINK_SOURCE_X;
-	}
-	settings->profile = profile;
-	settings->custom_mapping = 0;
-}
-
-void padlink_settings_defaults(padlink_settings_t *settings)
-{
-	if (settings == NULL)
-		return ;
-	memset(settings, 0, sizeof(*settings));
-	settings->touchscreen_right_stick = 1;
-	settings->menu_display = PADLINK_MENU_DISPLAY_BOTH;
-	settings->blackout_unused = 0;
-	settings->theme = PADLINK_THEME_NINTENDO;
-	apply_profile(settings, 0);
-}
-
-void padlink_settings_load(padlink_settings_t *settings)
-{
-	FILE *file;
-	char line[160];
-	char *token;
-	unsigned int parsed_value;
-	unsigned int index;
-	unsigned long parsed;
-	u8 saved_map[PADLINK_BUTTON_TARGET_COUNT];
-	bool map_loaded = false;
-
-	if (settings == NULL)
-		return ;
-	file = fopen(SETTINGS_PATH, "r");
-	if (file == NULL)
-		return ;
-	while (fgets(line, sizeof(line), file) != NULL)
-	{
-		if (strncmp(line, "profile=", 8) == 0)
-		{
-			if (sscanf(line + 8, "%u", &parsed_value) == 1 && parsed_value < 3)
-				settings->profile = (u8)parsed_value;
-		}
-		else if (strncmp(line, "touchscreen_right_stick=", 24) == 0)
-		{
-			if (sscanf(line + 24, "%u", &parsed_value) == 1)
-				settings->touchscreen_right_stick = parsed_value ? 1 : 0;
-		}
-		else if (strncmp(line, "custom_mapping=", 15) == 0)
-		{
-			if (sscanf(line + 15, "%u", &parsed_value) == 1)
-				settings->custom_mapping = parsed_value ? 1 : 0;
-		}
-		else if (strncmp(line, "menu_display=", 13) == 0)
-		{
-			if (sscanf(line + 13, "%u", &parsed_value) == 1
-				&& parsed_value <= PADLINK_MENU_DISPLAY_BOTTOM)
-				settings->menu_display = (u8)parsed_value;
-		}
-		else if (strncmp(line, "theme=", 6) == 0)
-		{
-			if (sscanf(line + 6, "%u", &parsed_value) == 1
-				&& parsed_value < PADLINK_THEME_COUNT)
-				settings->theme = (u8)parsed_value;
-		}
-		else if (strncmp(line, "blackout_unused=", 16) == 0)
-		{
-			if (sscanf(line + 16, "%u", &parsed_value) == 1)
-				settings->blackout_unused = parsed_value ? 1 : 0;
-		}
-		else if (strncmp(line, "map=", 4) == 0)
-		{
-			index = 0;
-			token = strtok(line + 4, ",\r\n");
-			while (token != NULL && index < PADLINK_BUTTON_TARGET_COUNT)
-			{
-				parsed = strtoul(token, NULL, 10);
-				if (parsed >= PADLINK_BUTTON_SOURCE_COUNT)
-					break ;
-				saved_map[index++] = (u8)parsed;
-				token = strtok(NULL, ",\r\n");
-			}
-			if (index == PADLINK_BUTTON_TARGET_COUNT)
-				map_loaded = true;
-			else
-				map_loaded = false;
-		}
-	}
-	fclose(file);
-	if (map_loaded)
-		memcpy(settings->button_map, saved_map, sizeof(saved_map));
-	else
-		apply_profile(settings, settings->profile);
-}
-
-void padlink_settings_save(const padlink_settings_t *settings)
-{
-	FILE *file;
-	unsigned int i;
-
-	if (settings == NULL)
-		return ;
-	file = fopen(SETTINGS_PATH, "w");
-	if (file == NULL)
-		return ;
-	fprintf(file, "profile=%u\n", (unsigned int)settings->profile);
-	fprintf(file, "touchscreen_right_stick=%u\n",
-		(unsigned int)settings->touchscreen_right_stick);
-	fprintf(file, "custom_mapping=%u\n", (unsigned int)settings->custom_mapping);
-	fprintf(file, "menu_display=%u\n", (unsigned int)settings->menu_display);
-	fprintf(file, "blackout_unused=%u\n", (unsigned int)settings->blackout_unused);
-	fprintf(file, "theme=%u\n", (unsigned int)settings->theme);
-	fprintf(file, "map=");
-	for (i = 0; i < PADLINK_BUTTON_TARGET_COUNT; i++)
-		fprintf(file, "%s%u", i == 0 ? "" : ",",
-			(unsigned int)settings->button_map[i]);
-	fprintf(file, "\n");
-	fclose(file);
-}
-
-static void draw_menu_header(const padlink_settings_t *settings,
-	gfxScreen_t screen, const char *title)
+static void draw_card(const padlink_settings_t *settings, int index,
+	int selected, const char *label, const char *value)
 {
 	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
-	u16 height = 0;
+	int col = (index - 1) & 1;
+	int row = (index - 1) / 2;
+	int x = col == 0 ? 8 : 162;
+	int y = CARD_Y + row * CARD_STEP;
+	bool active = (index == selected);
 
-	gfxGetFramebuffer(screen, GFX_LEFT, NULL, &height);
-
-	/*
-	 * The panel is the dominant surface. Clear once to the panel color and
-	 * draw only the narrow outer frame; avoid repainting two overlapping
-	 * near-full-screen rectangles every VBlank.
-	 */
-	clearScreenColorOn(screen, palette->panel.r,
-		palette->panel.g, palette->panel.b);
-	drawBoxScreen(screen, 0, 0, height, 4,
-		palette->background.r, palette->background.g, palette->background.b);
-	drawBoxScreen(screen, 0, 236, height, 4,
-		palette->background.r, palette->background.g, palette->background.b);
-	drawBoxScreen(screen, 0, 4, 4, 232,
-		palette->background.r, palette->background.g, palette->background.b);
-	drawBoxScreen(screen, height - 4, 4, 4, 232,
-		palette->background.r, palette->background.g, palette->background.b);
-	drawBoxScreen(screen, 4, 4, height - 8, 1,
-		palette->border.r, palette->border.g, palette->border.b);
-	drawBoxScreen(screen, 4, 235, height - 8, 1,
-		palette->border.r, palette->border.g, palette->border.b);
-	drawBoxScreen(screen, 4, 5, 1, 230,
-		palette->border.r, palette->border.g, palette->border.b);
-	drawBoxScreen(screen, height - 5, 5, 1, 230,
-		palette->border.r, palette->border.g, palette->border.b);
-	drawBoxScreen(screen, 5, 5, height - 10, 23,
-		palette->header.r, palette->header.g, palette->header.b);
-	draw_menu_row_text(settings, screen, true, 12, 12, "%s", title);
+	drawBoxScreen(GFX_BOTTOM, x, y, CARD_WIDTH, CARD_HEIGHT,
+		active ? palette->accent.r : palette->border.r,
+		active ? palette->accent.g : palette->border.g,
+		active ? palette->accent.b : palette->border.b);
+	drawBoxScreen(GFX_BOTTOM, x + 1, y + 1, CARD_WIDTH - 2, CARD_HEIGHT - 2,
+		active ? palette->selection.r : palette->panel.r,
+		active ? palette->selection.g : palette->panel.g,
+		active ? palette->selection.b : palette->panel.b);
+	draw_text_color(GFX_BOTTOM, x + 7, y + 5,
+		active ? &palette->selected_text : &palette->text,
+		palette, "%s", label);
+	draw_text_color(GFX_BOTTOM, x + 7, y + 17,
+		&palette->muted, palette, "%s", value);
 }
 
-static void draw_main_menu_on_screen(const padlink_settings_t *settings,
-	int selected, gfxScreen_t screen)
+static void draw_main_menu(const padlink_settings_t *settings, int selected)
 {
-	char line[72];
-	u16 screen_width = 0;
+	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
+	char profile[32], skin[32], touch[24], display[24], blackout[24], theme[24];
+
+	clear_theme_screen(settings, GFX_BOTTOM);
+	drawBoxScreen(GFX_BOTTOM, 0, 0, 320, 4,
+		palette->accent.r, palette->accent.g, palette->accent.b);
+	draw_text(settings, GFX_BOTTOM, 9, 9, "MAIN MENU");
+	draw_text_color(GFX_BOTTOM, 228, 9, &palette->muted, palette, "SYS-PADLINK");
+
+	drawBoxScreen(GFX_BOTTOM, 8, 31, 304, 26,
+		selected == 0 ? palette->accent.r : palette->border.r,
+		selected == 0 ? palette->accent.g : palette->border.g,
+		selected == 0 ? palette->accent.b : palette->border.b);
+	drawBoxScreen(GFX_BOTTOM, 9, 32, 302, 24,
+		selected == 0 ? palette->selection.r : palette->header.r,
+		selected == 0 ? palette->selection.g : palette->header.g,
+		selected == 0 ? palette->selection.b : palette->header.b);
+	draw_text_color(GFX_BOTTOM, 18, 40,
+		selected == 0 ? &palette->selected_text : &palette->text,
+		palette, "START PADLINK");
+	draw_text_color(GFX_BOTTOM, 223, 40, &palette->positive, palette, "CONNECT  >");
+
+	snprintf(profile, sizeof(profile), "%s", profile_names[settings->profile]);
+	snprintf(skin, sizeof(skin), "%s", skin_names[settings->controller_skin]);
+	snprintf(touch, sizeof(touch), "%s",
+		settings->touchscreen_right_stick ? "ON" : "OFF");
+	snprintf(display, sizeof(display), "%s", display_names[settings->menu_display]);
+	snprintf(blackout, sizeof(blackout), "%s",
+		settings->blackout_unused ? "ON" : "OFF");
+	snprintf(theme, sizeof(theme), "%s", padlink_theme_name(settings->theme));
+
+	draw_card(settings, 1, selected, "PROFILE", profile);
+	draw_card(settings, 2, selected, "CONTROLLER", skin);
+	draw_card(settings, 3, selected, "BUTTON MAPPING", "EDIT ASSIGNMENTS");
+	draw_card(settings, 4, selected, "TOUCH RIGHT STICK", touch);
+	draw_card(settings, 5, selected, "MENU SCREEN", display);
+	draw_card(settings, 6, selected, "BLACKOUT UNUSED", blackout);
+	draw_card(settings, 7, selected, "THEME", theme);
+	draw_card(settings, 8, selected, "INPUT TEST", "OPEN TEST PANEL");
+	draw_card(settings, 9, selected, "SAVE SETTINGS", "SAVE TO SD CARD");
+	draw_card(settings, 10, selected, "EXIT", "CLOSE PADLINK");
+	draw_text_color(GFX_BOTTOM, 9, 224, &palette->muted, palette,
+		"STYLUS: TAP CARD     D-PAD: MOVE     A: SELECT");
+}
+
+static void draw_mapping_screen(const padlink_settings_t *settings,
+	int selected)
+{
+	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
 	int i;
-	const int first_y = 34;
-	const int row_height = 17;
-	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
 
-	/* libctru's framebuffer height is the logical width after rotation. */
-	gfxGetFramebuffer(screen, GFX_LEFT, NULL, &screen_width);
-	draw_menu_header(settings, screen, "SYS-PADLINK / PRO CONTROLLER");
-	for (i = 0; i < 10; i++)
-	{
-		int y = first_y + i * row_height;
-		if (i == selected)
-		{
-			drawBoxScreen(screen, 6, y - 2, screen_width - 12, 15,
-				palette->selection.r, palette->selection.g, palette->selection.b);
-			drawBoxScreen(screen, 6, y - 2, 3, 15,
-				palette->accent.r, palette->accent.g, palette->accent.b);
-		}
-		switch (i)
-		{
-			case 0:
-				draw_menu_row_text(settings, screen, i == selected, 14, y, "START PADLINK");
-				break ;
-			case 1:
-				snprintf(line, sizeof(line), "PROFILE: %s%s",
-					profile_names[settings->profile],
-					settings->custom_mapping ? " *" : "");
-				draw_menu_row_text(settings, screen, i == selected, 14, y, "%s", line);
-				break ;
-			case 2:
-				draw_menu_row_text(settings, screen, i == selected, 14, y, "BUTTON MAPPING");
-				break ;
-			case 3:
-				draw_menu_row_text(settings, screen, i == selected, 14, y, "TOUCH RIGHT STICK: %s",
-					settings->touchscreen_right_stick ? "ON" : "OFF");
-				break ;
-			case 4:
-				draw_menu_row_text(settings, screen, i == selected, 14, y, "MENU SCREEN: %s",
-					display_names[settings->menu_display]);
-				break ;
-			case 5:
-				draw_menu_row_text(settings, screen, i == selected, 14, y, "BLACKOUT UNUSED: %s",
-					settings->blackout_unused ? "ON" : "OFF");
-				break ;
-			case 6:
-				snprintf(line, sizeof(line), "THEME: %s", padlink_theme_name(settings->theme));
-				draw_menu_row_text(settings, screen, i == selected, 14, y, "%s", line);
-				break ;
-			case 7:
-				draw_menu_row_text(settings, screen, i == selected, 14, y, "INPUT TEST");
-				break ;
-			case 8:
-				draw_menu_row_text(settings, screen, i == selected, 14, y, "SAVE SETTINGS");
-				break ;
-			default:
-				draw_menu_row_text(settings, screen, i == selected, 14, y, "EXIT");
-				break ;
-		}
-	}
-	draw_theme_text(settings, screen, 8, 202, "UP/DOWN: SELECT   A: CONFIRM");
-	draw_theme_text(settings, screen, 8, 214, "LEFT/RIGHT: CHANGE VALUE");
-	draw_theme_text(settings, screen, 8, 226, "PADLINK CFG: SD CARD");
-}
-
-static void draw_mapping_menu_on_screen(const padlink_settings_t *settings,
-	int selected, gfxScreen_t screen)
-{
-	char line[64];
-	int i;
-	u16 screen_width = 0;
-	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
-
-	gfxGetFramebuffer(screen, GFX_LEFT, NULL, &screen_width);
-	draw_menu_header(settings, screen, "BUTTON MAPPING / PRO CONTROLLER");
+	clear_theme_screen(settings, GFX_BOTTOM);
+	drawBoxScreen(GFX_BOTTOM, 0, 0, 320, 4,
+		palette->accent.r, palette->accent.g, palette->accent.b);
+	draw_text(settings, GFX_BOTTOM, 9, 9, "BUTTON MAPPING");
+	draw_text_color(GFX_BOTTOM, 229, 9, &palette->muted, palette, "PRO PAD");
 	for (i = 0; i < PADLINK_BUTTON_TARGET_COUNT; i++)
 	{
-		int y = 31 + i * 11;
-		if (i == selected)
-		{
-			drawBoxScreen(screen, 4, y - 1, screen_width - 8, 10,
-				palette->selection.r, palette->selection.g, palette->selection.b);
-			drawBoxScreen(screen, 4, y - 1, 3, 10,
-				palette->accent.r, palette->accent.g, palette->accent.b);
-		}
-		snprintf(line, sizeof(line), "%-10s <- %s", target_names[i],
-			source_names[settings->button_map[i]]);
-		draw_menu_row_text(settings, screen, i == selected, 8, y, "%s", line);
+		int col = i / 7;
+		int row = i % 7;
+		int x = col == 0 ? 8 : 162;
+		int y = 34 + row * 26;
+		bool active = i == selected;
+
+		drawBoxScreen(GFX_BOTTOM, x, y, CARD_WIDTH, 23,
+			active ? palette->accent.r : palette->border.r,
+			active ? palette->accent.g : palette->border.g,
+			active ? palette->accent.b : palette->border.b);
+		drawBoxScreen(GFX_BOTTOM, x + 1, y + 1, CARD_WIDTH - 2, 21,
+			active ? palette->selection.r : palette->panel.r,
+			active ? palette->selection.g : palette->panel.g,
+			active ? palette->selection.b : palette->panel.b);
+		draw_text_color(GFX_BOTTOM, x + 6, y + 7,
+			active ? &palette->selected_text : &palette->text,
+			palette, "%s", target_names[i]);
+		draw_text_color(GFX_BOTTOM, x + 91, y + 7, &palette->info, palette,
+			"<- %s", source_names[settings->button_map[i]]);
 	}
-	draw_theme_text(settings, screen, 8, 207, "UP/DOWN: TARGET  LEFT/RIGHT: SOURCE");
-	draw_theme_text(settings, screen, 8, 220, "A: NEXT SOURCE   B: BACK");
+	draw_text_color(GFX_BOTTOM, 9, 222, &palette->muted, palette,
+		"TAP TO CHANGE SOURCE    B: BACK");
 }
 
-static void draw_input_test_on_screen(const padlink_settings_t *settings, gfxScreen_t screen)
+static void draw_input_test(const padlink_settings_t *settings)
 {
+	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
 	circlePosition circle;
 	touchPosition touch;
 	u32 keys;
-	char line[72];
+	char line[64];
 
 	hidCircleRead(&circle);
 	hidTouchRead(&touch);
 	keys = hidKeysHeld();
-	draw_menu_header(settings, screen, "LIVE INPUT TEST");
-	snprintf(line, sizeof(line), "FACE A:%s B:%s X:%s Y:%s",
+	clear_theme_screen(settings, GFX_BOTTOM);
+	drawBoxScreen(GFX_BOTTOM, 0, 0, 320, 4,
+		palette->accent.r, palette->accent.g, palette->accent.b);
+	draw_text(settings, GFX_BOTTOM, 9, 9, "LIVE INPUT TEST");
+	draw_text_color(GFX_BOTTOM, 9, 39, &palette->muted, palette,
+		"FACE  A:%s B:%s X:%s Y:%s",
 		(keys & KEY_A) ? "ON" : "--", (keys & KEY_B) ? "ON" : "--",
 		(keys & KEY_X) ? "ON" : "--", (keys & KEY_Y) ? "ON" : "--");
-	draw_theme_text(settings, screen, 12, 43, "%s", line);
-	snprintf(line, sizeof(line), "SHOULDERS L:%s R:%s",
+	draw_text_color(GFX_BOTTOM, 9, 61, &palette->muted, palette,
+		"SHOULDERS  L:%s R:%s",
 		(keys & KEY_L) ? "ON" : "--", (keys & KEY_R) ? "ON" : "--");
-	draw_theme_text(settings, screen, 12, 62, "%s", line);
-	snprintf(line, sizeof(line), "SYSTEM START:%s SELECT:%s",
+	draw_text_color(GFX_BOTTOM, 9, 83, &palette->muted, palette,
+		"SYSTEM  START:%s SELECT:%s",
 		(keys & KEY_START) ? "ON" : "--", (keys & KEY_SELECT) ? "ON" : "--");
-	draw_theme_text(settings, screen, 12, 81, "%s", line);
-	snprintf(line, sizeof(line), "DPAD U:%s D:%s L:%s R:%s",
+	draw_text_color(GFX_BOTTOM, 9, 105, &palette->muted, palette,
+		"DPAD  U:%s D:%s L:%s R:%s",
 		(keys & KEY_DUP) ? "ON" : "--", (keys & KEY_DDOWN) ? "ON" : "--",
 		(keys & KEY_DLEFT) ? "ON" : "--", (keys & KEY_DRIGHT) ? "ON" : "--");
-	draw_theme_text(settings, screen, 12, 100, "%s", line);
-	snprintf(line, sizeof(line), "CIRCLE PAD: X=%d Y=%d", circle.dx, circle.dy);
-	draw_theme_text(settings, screen, 12, 125, "%s", line);
+	snprintf(line, sizeof(line), "CIRCLE PAD: %d / %d", circle.dx, circle.dy);
+	draw_text(settings, GFX_BOTTOM, 9, 135, "%s", line);
 	if (keys & KEY_TOUCH)
-		snprintf(line, sizeof(line), "TOUCH: X=%u Y=%u", touch.px, touch.py);
+		snprintf(line, sizeof(line), "STYLUS: %u / %u", touch.px, touch.py);
 	else
-		snprintf(line, sizeof(line), "TOUCH: RELEASED");
-	draw_theme_text(settings, screen, 12, 150, "%s", line);
-	draw_theme_text(settings, screen, 12, 207, "Press each control to verify input.");
-	draw_theme_text(settings, screen, 12, 222, "B: BACK TO MENU");
+		snprintf(line, sizeof(line), "STYLUS: RELEASED");
+	draw_text(settings, GFX_BOTTOM, 9, 157, "%s", line);
+	drawBoxScreen(GFX_BOTTOM, 8, 197, 304, 29,
+		palette->accent.r, palette->accent.g, palette->accent.b);
+	drawBoxScreen(GFX_BOTTOM, 9, 198, 302, 27,
+		palette->selection.r, palette->selection.g, palette->selection.b);
+	draw_text_color(GFX_BOTTOM, 19, 208, &palette->selected_text, palette,
+		"BACK TO MENU");
 }
 
-static void draw_menu_frame(const padlink_settings_t *settings,
-	int selected, bool editing_mapping, int mapping_selected,
-	bool input_test)
+static void draw_all(const padlink_settings_t *settings, int selected,
+	bool editing_mapping, int mapping_selected, bool input_test)
 {
-	gfxScreen_t screens[2] = { GFX_TOP, GFX_BOTTOM };
-	int i;
+	draw_dashboard(settings, GFX_TOP);
+	if (input_test)
+		draw_input_test(settings);
+	else if (editing_mapping)
+		draw_mapping_screen(settings, mapping_selected);
+	else
+		draw_main_menu(settings, selected);
+}
 
-	for (i = 0; i < 2; i++)
-	{
-		if (!screen_is_selected(settings, screens[i]))
-			continue ;
-		if (input_test)
-			draw_input_test_on_screen(settings, screens[i]);
-		else if (editing_mapping)
-			draw_mapping_menu_on_screen(settings, mapping_selected, screens[i]);
-		else
-			draw_main_menu_on_screen(settings, selected, screens[i]);
-	}
-	draw_inactive_screen(settings);
+static int cycle_value(int value, int count, int direction)
+{
+	return (value + count + direction) % count;
 }
 
 bool padlink_menu_run(padlink_settings_t *settings)
@@ -456,111 +318,185 @@ bool padlink_menu_run(padlink_settings_t *settings)
 	int mapping_selected = 0;
 	bool editing_mapping = false;
 	bool input_test = false;
-	u32 keys;
 	u32 frame_counter = 0;
 
 	if (settings == NULL)
 		return false;
+	if (settings->controller_skin >= PADLINK_CONTROLLER_SKIN_COUNT)
+		settings->controller_skin = 0;
+
 	while (aptMainLoop())
 	{
-		bool redraw;
+		u32 keys, touch_edge;
+		touchPosition touch;
+		bool redraw = frame_counter == 0;
+		bool activate = false;
+		bool touched = false;
 
-		redraw = (frame_counter == 0);
 		hidScanInput();
 		keys = hidKeysDown();
-		if (keys != 0)
-			redraw = true;
-		if (input_test && (frame_counter % 4) == 0)
-			redraw = true;
+		touch_edge = keys & KEY_TOUCH;
+		hidTouchRead(&touch);
+
 		if (input_test)
 		{
 			if (keys & KEY_B)
+			{
 				input_test = false;
+				redraw = true;
+			}
+			if (touch_edge && touch.py >= 195)
+			{
+				input_test = false;
+				redraw = true;
+			}
+			if ((frame_counter % 4) == 0)
+				redraw = true;
 		}
 		else if (editing_mapping)
 		{
 			if (keys & KEY_DUP)
-				mapping_selected = (mapping_selected + PADLINK_BUTTON_TARGET_COUNT - 1) % PADLINK_BUTTON_TARGET_COUNT;
+				mapping_selected = (mapping_selected + PADLINK_BUTTON_TARGET_COUNT - 1)
+					% PADLINK_BUTTON_TARGET_COUNT;
 			if (keys & KEY_DDOWN)
 				mapping_selected = (mapping_selected + 1) % PADLINK_BUTTON_TARGET_COUNT;
 			if (keys & KEY_DLEFT)
-			{
 				settings->button_map[mapping_selected] =
-					(settings->button_map[mapping_selected] + PADLINK_BUTTON_SOURCE_COUNT - 1)
-					% PADLINK_BUTTON_SOURCE_COUNT;
-				settings->custom_mapping = 1;
-			}
-			if ((keys & KEY_DRIGHT) || (keys & KEY_A))
-			{
+					cycle_value(settings->button_map[mapping_selected],
+						PADLINK_BUTTON_SOURCE_COUNT, -1);
+			if (keys & KEY_DRIGHT)
 				settings->button_map[mapping_selected] =
-					(settings->button_map[mapping_selected] + 1)
-					% PADLINK_BUTTON_SOURCE_COUNT;
-				settings->custom_mapping = 1;
+					cycle_value(settings->button_map[mapping_selected],
+						PADLINK_BUTTON_SOURCE_COUNT, 1);
+			if (keys & KEY_A)
+				settings->button_map[mapping_selected] =
+					cycle_value(settings->button_map[mapping_selected],
+						PADLINK_BUTTON_SOURCE_COUNT, 1);
+			if (touch_edge && touch.py >= 34 && touch.py < 216)
+			{
+				int col = touch.px >= 160 ? 1 : 0;
+				int row = (touch.py - 34) / 26;
+				int hit = col * 7 + row;
+
+				if (hit >= 0 && hit < PADLINK_BUTTON_TARGET_COUNT)
+				{
+					mapping_selected = hit;
+					settings->button_map[hit] =
+						cycle_value(settings->button_map[hit],
+							PADLINK_BUTTON_SOURCE_COUNT, 1);
+					touched = true;
+				}
 			}
 			if (keys & KEY_B)
 				editing_mapping = false;
+			if (keys || touched)
+				redraw = true;
+			if (keys & (KEY_DLEFT | KEY_DRIGHT | KEY_A))
+				settings->custom_mapping = 1;
+			if (touched)
+				settings->custom_mapping = 1;
 		}
 		else
 		{
 			if (keys & KEY_DUP)
-				selected = (selected + 9) % 10;
+				selected = selected == 0 ? 10 : (selected + 9) % MENU_ITEM_COUNT;
 			if (keys & KEY_DDOWN)
-				selected = (selected + 1) % 10;
-			if (selected == 1 && (keys & KEY_DLEFT))
-				apply_profile(settings, (settings->profile + 2) % 3);
-			if (selected == 1 && (keys & KEY_DRIGHT))
-				apply_profile(settings, (settings->profile + 1) % 3);
-			if (selected == 4 && (keys & KEY_DLEFT))
-				settings->menu_display = (settings->menu_display + 2) % 3;
-			if (selected == 4 && (keys & KEY_DRIGHT))
-				settings->menu_display = (settings->menu_display + 1) % 3;
-			if (selected == 6 && (keys & KEY_DLEFT))
-				settings->theme = (settings->theme + PADLINK_THEME_COUNT - 1)
-					% PADLINK_THEME_COUNT;
-			if (selected == 6 && (keys & KEY_DRIGHT))
-				settings->theme = (settings->theme + 1) % PADLINK_THEME_COUNT;
-			if (keys & KEY_A)
+				selected = (selected + 1) % MENU_ITEM_COUNT;
+			if (keys & KEY_DLEFT)
 			{
-				if (selected == 0)
-				{
-					padlink_settings_save(settings);
-					return true;
-				}
 				if (selected == 1)
-					apply_profile(settings, (settings->profile + 1) % 3);
+					apply_profile(settings, cycle_value(settings->profile, 3, -1));
 				else if (selected == 2)
-				{
-					editing_mapping = true;
-					mapping_selected = 0;
-				}
-				else if (selected == 3)
-					settings->touchscreen_right_stick =
-						!settings->touchscreen_right_stick;
-				else if (selected == 4)
-					settings->menu_display = (settings->menu_display + 1) % 3;
+					settings->controller_skin = cycle_value(settings->controller_skin,
+						PADLINK_CONTROLLER_SKIN_COUNT, -1);
 				else if (selected == 5)
-					settings->blackout_unused = !settings->blackout_unused;
-				else if (selected == 6)
-					settings->theme = (settings->theme + 1) % PADLINK_THEME_COUNT;
+					settings->menu_display = cycle_value(settings->menu_display, 3, -1);
 				else if (selected == 7)
-					input_test = true;
-				else if (selected == 8)
-					padlink_settings_save(settings);
-				else if (selected == 9)
+					settings->theme = cycle_value(settings->theme, PADLINK_THEME_COUNT, -1);
+			}
+			if (keys & KEY_DRIGHT)
+			{
+				if (selected == 1)
+					apply_profile(settings, cycle_value(settings->profile, 3, 1));
+				else if (selected == 2)
+					settings->controller_skin = cycle_value(settings->controller_skin,
+						PADLINK_CONTROLLER_SKIN_COUNT, 1);
+				else if (selected == 5)
+					settings->menu_display = cycle_value(settings->menu_display, 3, 1);
+				else if (selected == 7)
+					settings->theme = cycle_value(settings->theme, PADLINK_THEME_COUNT, 1);
+			}
+			if (touch_edge)
+			{
+				if (touch.py >= 31 && touch.py < 58)
 				{
-					padlink_settings_save(settings);
-					return false;
+					selected = 0;
+					activate = true;
+					touched = true;
+				}
+				else if (touch.py >= CARD_Y && touch.py < 221)
+				{
+					int col = touch.px >= 160 ? 1 : 0;
+					int row = (touch.py - CARD_Y) / CARD_STEP;
+					int hit = 1 + row * 2 + col;
+
+					if (hit >= 1 && hit <= 10)
+					{
+						selected = hit;
+						activate = true;
+						touched = true;
+					}
 				}
 			}
+			if ((keys & KEY_A) || activate)
+			{
+				switch (selected)
+				{
+					case 0:
+						padlink_settings_save(settings);
+						return true;
+					case 1:
+						apply_profile(settings, cycle_value(settings->profile, 3, 1));
+						break;
+					case 2:
+						settings->controller_skin = cycle_value(settings->controller_skin,
+							PADLINK_CONTROLLER_SKIN_COUNT, 1);
+						break;
+					case 3:
+						editing_mapping = true;
+						mapping_selected = 0;
+						break;
+					case 4:
+						settings->touchscreen_right_stick =
+							!settings->touchscreen_right_stick;
+						break;
+					case 5:
+						settings->menu_display = cycle_value(settings->menu_display, 3, 1);
+						break;
+					case 6:
+						settings->blackout_unused = !settings->blackout_unused;
+						break;
+					case 7:
+						settings->theme = cycle_value(settings->theme, PADLINK_THEME_COUNT, 1);
+						break;
+					case 8:
+						input_test = true;
+						break;
+					case 9:
+						padlink_settings_save(settings);
+						break;
+					case 10:
+						padlink_settings_save(settings);
+						return false;
+				}
+			}
+			if (keys || touched)
+				redraw = true;
 		}
-		/*
-		 * The setup menu is static most of the time. Only repaint after input;
-		 * the live input test refreshes at 15 Hz rather than redrawing both
-		 * full framebuffers on every VBlank.
-		 */
+
 		if (redraw)
 		{
-			draw_menu_frame(settings, selected, editing_mapping,
+			draw_all(settings, selected, editing_mapping,
 				mapping_selected, input_test);
 			gfxFlushBuffers();
 			gfxSwapBuffers();
