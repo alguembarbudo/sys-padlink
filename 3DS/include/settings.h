@@ -29,6 +29,7 @@ typedef struct
 {
 	u8 profile;
 	u8 touchscreen_right_stick;
+	u8 custom_mapping;
 	u8 button_map[PADLINK_BUTTON_TARGET_COUNT];
 } padlink_settings_t;
 
