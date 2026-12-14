@@ -83,7 +83,7 @@ struct __attribute__((__packed__)) packet_v2_ack
 
 // functions
 payload	transform_input_for_switch(u32 keys, circlePosition circle_pad,
-		touchPosition touch, bool touch_active,
-		const padlink_settings_t *settings);
+		circlePosition cstick_pad, touchPosition touch, bool touch_active,
+		bool cstick_available, const padlink_settings_t *settings);
 
 #endif

@@ -29,12 +29,12 @@ static const char *skin_names[PADLINK_CONTROLLER_SKIN_COUNT] =
 static const char *display_names[] = { "BOTH", "TOP", "BOTTOM" };
 static const char *touch_mode_names[] =
 {
-	"OFF", "RIGHT STICK", "VIRTUAL PAD"
+	"OFF", "TOUCH STICK", "VIRTUAL PAD", "C-STICK (NEW 3DS)"
 };
 
 static const char *touch_mode_name(u8 mode)
 {
-	if (mode > PADLINK_TOUCH_MODE_VIRTUAL_PAD)
+	if (mode > PADLINK_TOUCH_MODE_CSTICK)
 		mode = PADLINK_TOUCH_MODE_RIGHT_STICK;
 	return touch_mode_names[mode];
 }
@@ -120,7 +120,7 @@ void padlink_settings_load(padlink_settings_t *settings)
 		else if (strncmp(line, "touchscreen_right_stick=", 24) == 0)
 		{
 			if (sscanf(line + 24, "%u", &parsed_value) == 1
-				&& parsed_value <= PADLINK_TOUCH_MODE_VIRTUAL_PAD)
+				&& parsed_value <= PADLINK_TOUCH_MODE_CSTICK)
 				settings->touchscreen_right_stick = (u8)parsed_value;
 		}
 		else if (strncmp(line, "analog_deadzone=", 16) == 0)
@@ -302,7 +302,7 @@ static void draw_dashboard(const padlink_settings_t *settings,
 	draw_text(settings, screen, 264, 118, "VIRTUAL PAD");
 	draw_text_color(screen, 264, 135, &palette->muted, palette,
 		"SWITCH PRO");
-	draw_text(settings, screen, 264, 158, "TOUCH MODE");
+	draw_text(settings, screen, 264, 158, "RIGHT INPUT");
 	draw_text_color(screen, 264, 175, &palette->muted, palette,
 		"%s", touch_mode_name(settings->touchscreen_right_stick));
 	draw_text_color(screen, 264, 192, &palette->muted, palette,
@@ -321,7 +321,7 @@ static void draw_card(const padlink_settings_t *settings, int index,
 	int y = CARD_Y + row * CARD_STEP;
 	bool active = (index == selected);
 	static const char *icons[] =
-		{ "P", "C", "M", "R", "D", "B", "T", "I", "S", "X" };
+		{ "P", "C", "M", "R", "D", "B", "T", "I", "S", "D", "S", "X" };
 
 	drawBoxScreen(GFX_BOTTOM, x, y, CARD_WIDTH, CARD_HEIGHT,
 		active ? palette->accent.r : palette->border.r,
@@ -381,7 +381,7 @@ static void draw_main_menu(const padlink_settings_t *settings, int selected)
 	draw_card(settings, 1, selected, "PROFILE", profile);
 	draw_card(settings, 2, selected, "CONTROLLER", skin);
 	draw_card(settings, 3, selected, "BUTTON MAP", "EDIT ASSIGNMENTS");
-	draw_card(settings, 4, selected, "TOUCH MODE", touch);
+	draw_card(settings, 4, selected, "RIGHT INPUT", touch);
 	draw_card(settings, 5, selected, "MENU SCREEN", display);
 	draw_card(settings, 6, selected, "BLACKOUT", blackout);
 	draw_card(settings, 7, selected, "THEME", theme);
@@ -591,7 +591,7 @@ bool padlink_menu_run(padlink_settings_t *settings)
 						PADLINK_CONTROLLER_SKIN_COUNT, -1);
 				else if (selected == 4)
 					settings->touchscreen_right_stick = cycle_value(
-						settings->touchscreen_right_stick, 3, -1);
+						settings->touchscreen_right_stick, 4, -1);
 				else if (selected == 10)
 					settings->analog_deadzone = cycle_value(
 						settings->analog_deadzone / 5, 9, -1) * 5;
@@ -612,7 +612,7 @@ bool padlink_menu_run(padlink_settings_t *settings)
 						PADLINK_CONTROLLER_SKIN_COUNT, 1);
 				else if (selected == 4)
 					settings->touchscreen_right_stick = cycle_value(
-						settings->touchscreen_right_stick, 3, 1);
+						settings->touchscreen_right_stick, 4, 1);
 				else if (selected == 10)
 					settings->analog_deadzone = cycle_value(
 						settings->analog_deadzone / 5, 9, 1) * 5;
@@ -666,7 +666,7 @@ bool padlink_menu_run(padlink_settings_t *settings)
 						break;
 					case 4:
 						settings->touchscreen_right_stick = cycle_value(
-							settings->touchscreen_right_stick, 3, 1);
+							settings->touchscreen_right_stick, 4, 1);
 						break;
 					case 5:
 						settings->menu_display = cycle_value(settings->menu_display, 3, 1);

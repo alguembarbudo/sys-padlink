@@ -64,7 +64,8 @@ static s32 normalize_axis(int value, int input_max,
 }
 
 payload transform_input_for_switch(u32 keys, circlePosition circle_pad,
-    touchPosition touch, bool touch_active, const padlink_settings_t *settings)
+    circlePosition cstick_pad, touchPosition touch, bool touch_active,
+    bool cstick_available, const padlink_settings_t *settings)
 {
     payload transformed_input;
     unsigned int i;
@@ -76,8 +77,9 @@ payload transform_input_for_switch(u32 keys, circlePosition circle_pad,
     transformed_input.analog_left_y = normalize_axis(
         circle_pad.dy, 156, deadzone, sensitivity);
 
-    if (touch_active && settings != NULL
-        && settings->touchscreen_right_stick == PADLINK_TOUCH_MODE_RIGHT_STICK)
+    if (settings != NULL
+        && settings->touchscreen_right_stick == PADLINK_TOUCH_MODE_RIGHT_STICK
+        && touch_active)
     {
         int touch_x = clamp_touch_axis((int)touch.px - TOUCH_STICK_CENTER_X);
         int touch_y = clamp_touch_axis(TOUCH_STICK_CENTER_Y - (int)touch.py);
@@ -86,6 +88,15 @@ payload transform_input_for_switch(u32 keys, circlePosition circle_pad,
             touch_x, TOUCH_STICK_RADIUS, deadzone, sensitivity);
         transformed_input.analog_right_y = normalize_axis(
             touch_y, TOUCH_STICK_RADIUS, deadzone, sensitivity);
+    }
+    else if (settings != NULL
+        && settings->touchscreen_right_stick == PADLINK_TOUCH_MODE_CSTICK
+        && cstick_available)
+    {
+        transformed_input.analog_right_x = normalize_axis(
+            cstick_pad.dx, 156, deadzone, sensitivity);
+        transformed_input.analog_right_y = normalize_axis(
+            cstick_pad.dy, 156, deadzone, sensitivity);
     }
     else
     {

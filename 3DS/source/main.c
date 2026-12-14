@@ -168,7 +168,9 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 	const circlePosition *circle_pad, const payload *input,
 	const touchPosition *touch, bool touch_active,
 	const char *switch_status, const char *last_ack,
-	bool discovery_ok, bool status_probe_ok)
+	bool discovery_ok, bool status_probe_ok,
+	bool cstick_available, bool battery_valid, u8 battery_level,
+	u8 wifi_strength, bool brightness_valid, u32 brightness_raw)
 {
 	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
 	const padlink_color_t *link_color = rx_count > 0
@@ -180,6 +182,8 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 		{ "STANDARD PRO", "A/B SWAP", "X/Y SWAP" };
 	char ack_line[32];
 	char switch_line[32];
+	char lcd_line[24];
+	const char *right_input_state;
 	unsigned int skin = settings->controller_skin;
 	unsigned int profile = settings->profile;
 
@@ -191,6 +195,21 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 		last_ack != NULL ? last_ack : "NONE");
 	snprintf(switch_line, sizeof(switch_line), "%.28s",
 		switch_status != NULL ? switch_status : "NO STATUS");
+
+	if (settings->touchscreen_right_stick == PADLINK_TOUCH_MODE_OFF)
+		right_input_state = "DISABLED";
+	else if (settings->touchscreen_right_stick == PADLINK_TOUCH_MODE_RIGHT_STICK)
+		right_input_state = (keys & KEY_TOUCH) ? "TOUCH IN USE" : "TOUCH READY";
+	else if (settings->touchscreen_right_stick == PADLINK_TOUCH_MODE_VIRTUAL_PAD)
+		right_input_state = "VIRTUAL PAD";
+	else
+		right_input_state = cstick_available ? "C-STICK READY" : "C-STICK N/A";
+
+	if (brightness_valid)
+		snprintf(lcd_line, sizeof(lcd_line), "LCD %02lX",
+			(unsigned long)brightness_raw);
+	else
+		snprintf(lcd_line, sizeof(lcd_line), "LCD N/A");
 
 	if (app_screen_selected(settings, GFX_TOP))
 	{
@@ -228,9 +247,16 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 		app_draw_text(GFX_TOP, 260, 145, &palette->muted, palette,
 			"RX  %lu", (unsigned long)rx_count);
 		app_draw_text(GFX_TOP, 260, 163, &palette->muted, palette,
-			"DISCOVERY: %s", discovery_ok ? "OK" : "--");
-		app_draw_text(GFX_TOP, 260, 180, &palette->muted, palette,
-			"STATUS: %s", status_probe_ok ? "OK" : "--");
+			"WIFI %u/3", (unsigned int)wifi_strength);
+		if (battery_valid)
+			app_draw_text(GFX_TOP, 260, 180, &palette->muted, palette,
+				"BAT %u%%", (unsigned int)battery_level);
+		else
+			app_draw_text(GFX_TOP, 260, 180, &palette->muted, palette,
+				"BAT N/A");
+		app_draw_text(GFX_TOP, 260, 196, &palette->muted, palette,
+			"%s %s", status_probe_ok ? "STATUS OK" : "STATUS --",
+			lcd_line);
 		app_draw_text(GFX_TOP, 10, 222, &palette->muted, palette,
 			"START + SELECT: DISCONNECT");
 	}
@@ -269,10 +295,9 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 			"RX %lu", (unsigned long)rx_count);
 
 		app_draw_panel(GFX_BOTTOM, 164, 102, 148, 62,
-			"TOUCH STICK", palette);
+			"RIGHT INPUT", palette);
 		app_draw_text(GFX_BOTTOM, 174, 132, &palette->text, palette,
-			"%s", settings->touchscreen_right_stick
-				? ((keys & KEY_TOUCH) ? "IN USE" : "READY") : "DISABLED");
+			"%s", right_input_state);
 
 		app_draw_panel(GFX_BOTTOM, 8, 172, 304, 51,
 			"LAST SWITCH RESPONSE", palette);
@@ -455,6 +480,14 @@ int main(void)
 	u32		*soc_buffer = NULL;
 	int		fs_initialized = 0;
 	int		soc_initialized = 0;
+	bool		irrst_initialized = false;
+	bool		mcuhwc_initialized = false;
+	bool		gsplcd_initialized = false;
+	bool		battery_valid = false;
+	bool		brightness_valid = false;
+	u8		battery_level = 0;
+	u8		wifi_strength = 0;
+	u32		top_brightness_raw = 0;
 	u32		frame_counter = 0;
 	u32		tx_count = 0;
 	u32		rx_count = 0;
@@ -469,6 +502,9 @@ int main(void)
 	padlink_settings_defaults(&settings);
 	socket_fd = -1;
 	acInit();
+	irrst_initialized = R_SUCCEEDED(irrstInit());
+	mcuhwc_initialized = R_SUCCEEDED(mcuHwcInit());
+	gsplcd_initialized = R_SUCCEEDED(gspLcdInit());
 	gfxInitDefault();
 	/* Keep both LCD framebuffers in the 3-byte BGR8 format expected by drawing.c. */
 
@@ -603,6 +639,7 @@ int main(void)
 		ssize_t			receive_result;
 		touchPosition	touch;
 		circlePosition	circlePad;
+		circlePosition	cstickPad = {0};
 		payload			packet_payload_input;
 		packet			packet_input;
 		packet_v2		packet_input_v2;
@@ -611,10 +648,15 @@ int main(void)
 		keys = hidKeysHeld();
 		hidCircleRead(&circlePad);
 		hidTouchRead(&touch);
+		if (irrst_initialized)
+		{
+			irrstScanInput();
+			hidCstickRead(&cstickPad);
+		}
 
 		packet_payload_input = transform_input_for_switch(
-			keys, circlePad, touch,
-			(keys & KEY_TOUCH) != 0, &settings);
+			keys, circlePad, cstickPad, touch,
+			(keys & KEY_TOUCH) != 0, irrst_initialized, &settings);
 
 		if (v2_session_ready)
 		{
@@ -639,6 +681,17 @@ int main(void)
 			tx_count++;
 		else
 			snprintf(last_ack, sizeof(last_ack), "UDP send error: %d", errno);
+
+		/* Refresh non-input telemetry once per second. */
+		if ((frame_counter % 60) == 0)
+		{
+			wifi_strength = osGetWifiStrength();
+			battery_valid = mcuhwc_initialized
+				&& R_SUCCEEDED(MCUHWC_GetBatteryLevel(&battery_level));
+			brightness_valid = gsplcd_initialized
+				&& R_SUCCEEDED(GSPLCD_GetBrightness(
+					GSPLCD_SCREEN_TOP, &top_brightness_raw));
+		}
 
 		/* Send an occasional Switch-side counter request without blocking input. */
 		if (frame_counter > 0 && (frame_counter % 60) == 0)
@@ -699,7 +752,9 @@ int main(void)
 			draw_active_connection_ui(&settings, server_ip, tx_count, rx_count,
 				keys, &circlePad, &packet_payload_input, &touch,
 				(keys & KEY_TOUCH) != 0, switch_status,
-				last_ack, discovery_ok, status_probe_ok);
+				last_ack, discovery_ok, status_probe_ok,
+				irrst_initialized, battery_valid, battery_level,
+				wifi_strength, brightness_valid, top_brightness_raw);
 			gfxFlushBuffers();
 			gfxSwapBuffers();
 		}
@@ -731,6 +786,12 @@ int main(void)
 	free(soc_buffer);
 	if (fs_initialized)
 		fsExit();
+	if (gsplcd_initialized)
+		gspLcdExit();
+	if (mcuhwc_initialized)
+		mcuHwcExit();
+	if (irrst_initialized)
+		irrstExit();
 
 	gfxExit();
 	acExit();

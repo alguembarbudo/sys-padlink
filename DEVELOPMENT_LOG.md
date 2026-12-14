@@ -29,3 +29,17 @@
 - Configuração legada `touchscreen_right_stick=0/1` continua válida.
 - Valores padrão de deadzone/sensibilidade: 8% e 100%.
 - Build e testes reais ainda pendentes.
+
+## 2026-12-14 — C-Stick e telemetria do 3DS
+
+- Adicionado modo C-Stick opcional (New 3DS) como quarta opção de entrada
+  analógica direita. A inicialização IRRST é opcional e, se falhar, não
+  interrompe Circle Pad, touchscreen ou Virtual Pad.
+- Painel de conexão passa a mostrar bateria do 3DS, sinal Wi-Fi (0–3) e
+  leitura do brilho real da tela superior via GSPLCD quando suportada.
+- Leituras de bateria, Wi-Fi e LCD são atualizadas uma vez por segundo.
+- O painel identifica quando o C-Stick não está disponível.
+- Corrigido o vetor de ícones do menu para cobrir todos os cartões.
+- Normalizada a indentação dos blocos de handshake e recepção v2 no Switch.
+- A leitura do brilho é informativa; o app não altera a configuração do console.
+- Build e testes em dispositivo/emulador ainda pendentes.
