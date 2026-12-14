@@ -141,9 +141,31 @@ void padlink_settings_save(const padlink_settings_t *settings)
 
 static void draw_menu_header(const char *title)
 {
+	u8 *top_frame;
+
 	clearScreen();
 	drawBox(4, 4, 312, 22, 28, 52, 92);
 	drawString(12, 10, "%s", title);
+
+	// Use the top 400x240 display for context and setup hints while
+	// keeping the selectable menu on the touchscreen.
+	top_frame = gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL);
+	if (top_frame != NULL)
+	{
+		memset(top_frame, 0, 400 * 240 * 3);
+		drawBoxFramebuffer(top_frame, 8, 8, 384, 30, 28, 52, 92);
+		drawStringFramebuffer(top_frame, 18, 18,
+			"SYS-PADLINK  /  NINTENDO SWITCH PRO CONTROLLER");
+		drawStringFramebuffer(top_frame, 18, 66, (char *)title);
+		drawStringFramebuffer(top_frame, 18, 106,
+			"Circle Pad: left analog stick");
+		drawStringFramebuffer(top_frame, 18, 126,
+			"Bottom touchscreen: optional right analog stick");
+		drawStringFramebuffer(top_frame, 18, 166,
+			"Use the 3DS D-Pad and A/B buttons to configure.");
+		drawStringFramebuffer(top_frame, 18, 190,
+			"Settings are saved to the SD card.");
+	}
 }
 
 static void draw_main_menu(const padlink_settings_t *settings, int selected)
