@@ -47,8 +47,10 @@ struct sockaddr_in				cliaddr;
 static u32					udp_datagrams_received;
 static u32					udp_input_packets_received;
 static u32					udp_input_acks_sent;
+static u32					udp_bad_packets_received;
 static u32					udp_last_datagram_size;
 static int					udp_last_ack_result;
+static Result				udp_last_apply_result;
 static int					udp_last_ack_errno;
 static const SocketInitConfig	sockInitConf =
 {
@@ -106,12 +108,15 @@ static bool handle_diagnostic_command(const u8 *data, ssize_t size)
 		attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
 			session_id, controller_handle, &attached);
 		snprintf(response, sizeof(response),
-			"PADLINK_STATUS r=%lu i=%lu a=%lu n=%lu p=%u s=%d e=%d",
+			"PADLINK_STATUS r=%lu i=%lu b=%lu a=%lu n=%lu p=%u at=%u rc=%08X s=%d e=%d",
 			(unsigned long)udp_datagrams_received,
 			(unsigned long)udp_input_packets_received,
+			(unsigned long)udp_bad_packets_received,
 			(unsigned long)udp_input_acks_sent,
 			(unsigned long)udp_last_datagram_size,
 			(unsigned int)ntohs(cliaddr.sin_port),
+			attached ? 1U : 0U,
+			(unsigned int)udp_last_apply_result,
 			udp_last_ack_result, udp_last_ack_errno);
 		(void)attached;
 		(void)attached_rc;
@@ -275,6 +280,8 @@ int main(int argc, char *argv[])
 		{
 			char response[96];
 
+			udp_bad_packets_received++;
+			udp_last_datagram_size = (u32)n;
 			snprintf(response, sizeof(response),
 				"PADLINK_BAD_PACKET size=%ld", (long)n);
 			send_diagnostic_reply(response);
@@ -309,6 +316,7 @@ int main(int argc, char *argv[])
 			int apply_result = (int)apply_device_state((int)n, new_device_state);
 			char response[128];
 
+			udp_last_apply_result = (Result)apply_result;
 			snprintf(response, sizeof(response),
 				"PADLINK_INPUT rc=0x%08X keys=0x%08X",
 				(unsigned int)apply_result,
