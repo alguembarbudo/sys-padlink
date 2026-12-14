@@ -267,11 +267,30 @@ static void draw_menu_header(const padlink_settings_t *settings,
 	u16 height = 0;
 
 	gfxGetFramebuffer(screen, GFX_LEFT, NULL, &height);
-	fill_theme_screen(settings, screen);
-	drawBoxScreen(screen, 4, 4, height - 8, 232,
+
+	/*
+	 * The panel is the dominant surface. Clear once to the panel color and
+	 * draw only the narrow outer frame; avoid repainting two overlapping
+	 * near-full-screen rectangles every VBlank.
+	 */
+	clearScreenColorOn(screen, palette->panel.r,
+		palette->panel.g, palette->panel.b);
+	drawBoxScreen(screen, 0, 0, height, 4,
+		palette->background.r, palette->background.g, palette->background.b);
+	drawBoxScreen(screen, 0, 236, height, 4,
+		palette->background.r, palette->background.g, palette->background.b);
+	drawBoxScreen(screen, 0, 4, 4, 232,
+		palette->background.r, palette->background.g, palette->background.b);
+	drawBoxScreen(screen, height - 4, 4, 4, 232,
+		palette->background.r, palette->background.g, palette->background.b);
+	drawBoxScreen(screen, 4, 4, height - 8, 1,
 		palette->border.r, palette->border.g, palette->border.b);
-	drawBoxScreen(screen, 5, 5, height - 10, 230,
-		palette->panel.r, palette->panel.g, palette->panel.b);
+	drawBoxScreen(screen, 4, 235, height - 8, 1,
+		palette->border.r, palette->border.g, palette->border.b);
+	drawBoxScreen(screen, 4, 5, 1, 230,
+		palette->border.r, palette->border.g, palette->border.b);
+	drawBoxScreen(screen, height - 5, 5, 1, 230,
+		palette->border.r, palette->border.g, palette->border.b);
 	drawBoxScreen(screen, 5, 5, height - 10, 23,
 		palette->header.r, palette->header.g, palette->header.b);
 	draw_menu_row_text(settings, screen, true, 12, 12, "%s", title);
