@@ -10,6 +10,7 @@ void	print_to_file(FILE *arq, const char *format, ...)
 
 	va_start(args, format);
 	vfprintf(arq, format, args);
+	fflush(arq);
 	va_end(args);
 #endif
 }
