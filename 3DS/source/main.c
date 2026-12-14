@@ -154,9 +154,9 @@ static bool probe_switch_status(int sock, const char *server_ip,
 	char *response, size_t response_size)
 {
 	struct sockaddr_in server_addr;
-	struct pollfd status_poll;
 	ssize_t sent;
-	ssize_t received;
+	ssize_t received = -1;
+	int attempt;
 
 	memset(&server_addr, 0, sizeof(server_addr));
 	server_addr.sin_family = AF_INET;
@@ -173,19 +173,28 @@ static bool probe_switch_status(int sock, const char *server_ip,
 		snprintf(response, response_size, "STATUS: SEND ERROR %d", errno);
 		return false;
 	}
-	status_poll.fd = sock;
-	status_poll.events = POLLIN;
-	status_poll.revents = 0;
-	if (poll(&status_poll, 1, 600) <= 0
-		|| !(status_poll.revents & POLLIN))
+
+	/*
+	 * Avoid SOCU poll readiness translation while diagnosing UDP receive.
+	 * MSG_DONTWAIT is handled directly by libctru's recvfrom path.
+	 */
+	for (attempt = 0; attempt < 60; attempt++)
 	{
-		snprintf(response, response_size, "STATUS: NO SWITCH REPLY");
-		return false;
+		received = recvfrom(sock, response, response_size - 1,
+			MSG_DONTWAIT, NULL, NULL);
+		if (received > 0)
+			break ;
+		if (received < 0 && errno != EWOULDBLOCK
+			&& errno != EAGAIN && errno != EINTR)
+		{
+			snprintf(response, response_size, "STATUS: RECV ERROR %d", errno);
+			return false;
+		}
+		svcSleepThread(10000000LL);
 	}
-	received = recvfrom(sock, response, response_size - 1, 0, NULL, NULL);
 	if (received <= 0)
 	{
-		snprintf(response, response_size, "STATUS: RECEIVE ERROR %d", errno);
+		snprintf(response, response_size, "STATUS: NO SWITCH REPLY");
 		return false;
 	}
 	response[received] = '\0';
@@ -195,6 +204,22 @@ static bool probe_switch_status(int sock, const char *server_ip,
 		return false;
 	}
 	return true;
+}
+
+static ssize_t send_switch_status_query(int sock, const char *server_ip)
+{
+	struct sockaddr_in server_addr;
+
+	memset(&server_addr, 0, sizeof(server_addr));
+	server_addr.sin_family = AF_INET;
+	server_addr.sin_port = htons(PORT);
+	if (inet_pton(AF_INET, server_ip, &server_addr.sin_addr) != 1)
+	{
+		errno = EINVAL;
+		return -1;
+	}
+	return sendto(sock, "PADLINK_STATUS", sizeof("PADLINK_STATUS") - 1,
+		0, (struct sockaddr *)&server_addr, sizeof(server_addr));
 }
 
 int main(void)
@@ -367,24 +392,24 @@ int main(void)
 			snprintf(last_ack, sizeof(last_ack), "UDP send error: %d", errno);
 		}
 
+		/* Send an occasional Switch-side counter request without blocking input. */
+		if (frame_counter > 0 && (frame_counter % 120) == 0)
+		{
+			if (send_switch_status_query(socket_fd, server_ip) < 0)
+				snprintf(last_ack, sizeof(last_ack), "STATUS SEND ERROR %d", errno);
+		}
+
 		/*
-		 * Give the UDP stack a short receive window after transmitting.
-		 * A single immediate MSG_DONTWAIT read can run before the Wi-Fi
-		 * response is delivered; poll() waits for readiness, then recvfrom()
-		 * consumes the datagram without relying on MSG_DONTWAIT support.
+		 * Probe the UDP receive queue directly. This bypasses poll() so the
+		 * ACK path can be tested independently of SOCU poll event translation.
 		 */
 		{
-			struct pollfd ack_poll;
-			int poll_result;
-
-			ack_poll.fd = socket_fd;
-			ack_poll.events = POLLIN;
-			ack_poll.revents = 0;
-			poll_result = poll(&ack_poll, 1, 8);
-			if (poll_result > 0 && (ack_poll.revents & POLLIN))
+			int attempt;
+			receive_result = -1;
+			for (attempt = 0; attempt < 8; attempt++)
 			{
 				receive_result = recvfrom(socket_fd, receive_buffer,
-					sizeof(receive_buffer) - 1, 0, NULL, NULL);
+					sizeof(receive_buffer) - 1, MSG_DONTWAIT, NULL, NULL);
 				if (receive_result > 0)
 				{
 					receive_buffer[receive_result] = '\0';
@@ -392,18 +417,20 @@ int main(void)
 						(int)sizeof(last_ack) - 1, receive_buffer);
 					rx_count++;
 					status_probe_ok = true;
+					break ;
 				}
-				else if (receive_result < 0 && errno != EINTR)
+				if (receive_result < 0 && errno != EWOULDBLOCK
+					&& errno != EAGAIN && errno != EINTR)
+				{
 					snprintf(last_ack, sizeof(last_ack),
 						"UDP receive error: %d", errno);
+					break ;
+				}
+				svcSleepThread(1000000LL);
 			}
-			else if (poll_result < 0 && errno != EINTR)
-				snprintf(last_ack, sizeof(last_ack), "UDP poll error: %d", errno);
-			else if (poll_result > 0 && (ack_poll.revents & (POLLERR | POLLHUP | POLLNVAL)))
-				snprintf(last_ack, sizeof(last_ack), "UDP poll flags: 0x%04X",
-					(unsigned int)ack_poll.revents);
-			else if (tx_count > 60 && rx_count == 0 && (frame_counter % 60) == 0)
-				snprintf(last_ack, sizeof(last_ack), "No ACK: UDP poll timed out");
+			if (receive_result <= 0 && tx_count > 60 && rx_count == 0
+				&& (frame_counter % 60) == 0)
+				snprintf(last_ack, sizeof(last_ack), "No ACK: recvfrom timed out");
 		}
 
 		if ((frame_counter++ % 15) == 0)
