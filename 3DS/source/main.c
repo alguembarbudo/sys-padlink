@@ -178,21 +178,22 @@ int main(void)
 		u32				keys;
 		ssize_t			send_result;
 		ssize_t			receive_result;
-		// touchPosition	touch;
+		touchPosition	touch;
 		circlePosition	circlePad;
-		// circlePosition	cStick;
 		payload			packet_payload_input;
 		packet			packet_input;
 
 		hidScanInput();
 		keys = hidKeysHeld();
 		hidCircleRead(&circlePad);
+		hidTouchRead(&touch);
 
-		packet_payload_input = transform_input_for_switch(keys, circlePad);
+		packet_payload_input = transform_input_for_switch(
+			keys, circlePad, touch, (keys & KEY_TOUCH) != 0);
 
 		packet_input.magic_number = MAGIC_NUMBER;
 		packet_input.packet_size = sizeof(packet);
-		packet_input.packet_type = HAS_BUTTONS | HAS_LEFT_ANALOG;
+		packet_input.packet_type = HAS_BUTTONS | HAS_LEFT_ANALOG | HAS_RIGHT_ANALOG;
 		packet_input.payload = packet_payload_input;
 
 		send_result = send_input(socket_fd, server_ip, packet_input);
@@ -226,9 +227,14 @@ int main(void)
 			drawString(8, 44, "TX: %u   RX: %u", (unsigned int)tx_count,
 				(unsigned int)rx_count);
 			drawString(8, 60, "KEYS: %08X", (unsigned int)keys);
-			drawString(8, 76, "PAD: %d %d", circlePad.dx, circlePad.dy);
-			drawString(8, 92, "%s", last_ack);
-			drawString(8, 112, "START + SELECT: exit");
+			drawString(8, 76, "LEFT STICK: %d %d", circlePad.dx, circlePad.dy);
+			drawString(8, 92, "RIGHT STICK: %d %d",
+				packet_payload_input.analog_right_x,
+				packet_payload_input.analog_right_y);
+			drawString(8, 108, "%s", last_ack);
+			drawString(8, 128, "Touch center, then drag to aim.");
+			drawString(8, 144, "Release touch to center right stick.");
+			drawString(8, 164, "START + SELECT: exit");
 			gfxFlushBuffers();
 			gfxSwapBuffers();
 		}
