@@ -77,14 +77,10 @@ FILE		*arq = NULL;
 
 static void send_diagnostic_reply(const char *message)
 {
-	ssize_t sent;
-
 	if (cliaddr_len == 0)
 		cliaddr_len = sizeof(cliaddr);
-	sent = sendto(socket_fd, message, strlen(message), 0,
+	sendto(socket_fd, message, strlen(message), 0,
 		(struct sockaddr *)&cliaddr, cliaddr_len);
-	udp_last_discovery_send = (int)sent;
-	udp_last_discovery_errno = sent < 0 ? errno : 0;
 }
 
 static void send_input_ack(const char *message)
