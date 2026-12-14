@@ -97,6 +97,31 @@ static void send_input_ack(const char *message)
 		udp_input_acks_sent++;
 }
 
+static void send_switch_status_reply(void)
+{
+	bool attached = false;
+	Result attached_rc;
+	char response[128];
+
+	attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
+		session_id, controller_handle, &attached);
+	snprintf(response, sizeof(response),
+		"PADLINK_STATUS r=%lu i=%lu b=%lu a=%lu n=%lu p=%u at=%u rc=%08X s=%d e=%d ds=%d de=%d",
+		(unsigned long)udp_datagrams_received,
+		(unsigned long)udp_input_packets_received,
+		(unsigned long)udp_bad_packets_received,
+		(unsigned long)udp_input_acks_sent,
+		(unsigned long)udp_last_datagram_size,
+		(unsigned int)ntohs(cliaddr.sin_port),
+		attached ? 1U : 0U,
+		(unsigned int)udp_last_apply_result,
+		udp_last_ack_result, udp_last_ack_errno,
+		udp_last_discovery_send, udp_last_discovery_errno);
+	(void)attached_rc;
+	send_diagnostic_reply(response);
+}
+
+
 /*
  * Diagnostic commands are text datagrams reserved for direct PC-to-Switch
  * testing. They do not change the normal 25-byte 3DS input protocol.
@@ -112,23 +137,7 @@ static bool handle_diagnostic_command(const u8 *data, ssize_t size)
 	if (size == (ssize_t)(sizeof("PADLINK_STATUS") - 1)
 		&& memcmp(data, "PADLINK_STATUS", sizeof("PADLINK_STATUS") - 1) == 0)
 	{
-		attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
-			session_id, controller_handle, &attached);
-		snprintf(response, sizeof(response),
-			"PADLINK_STATUS r=%lu i=%lu b=%lu a=%lu n=%lu p=%u at=%u rc=%08X s=%d e=%d ds=%d de=%d",
-			(unsigned long)udp_datagrams_received,
-			(unsigned long)udp_input_packets_received,
-			(unsigned long)udp_bad_packets_received,
-			(unsigned long)udp_input_acks_sent,
-			(unsigned long)udp_last_datagram_size,
-			(unsigned int)ntohs(cliaddr.sin_port),
-			attached ? 1U : 0U,
-			(unsigned int)udp_last_apply_result,
-			udp_last_ack_result, udp_last_ack_errno,
-			udp_last_discovery_send, udp_last_discovery_errno);
-		(void)attached;
-		(void)attached_rc;
-		send_diagnostic_reply(response);
+		send_switch_status_reply();
 		return true;
 	}
 
@@ -297,6 +306,9 @@ int main(int argc, char *argv[])
 				(struct sockaddr *)&cliaddr, cliaddr_len);
 			udp_last_discovery_send = (int)sent;
 			udp_last_discovery_errno = sent < 0 ? errno : 0;
+			/* A second reply tests Switch-to-3DS delivery independently of input. */
+			if (sent >= 0)
+				send_switch_status_reply();
 			continue ;
 		}
 
