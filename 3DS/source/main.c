@@ -11,6 +11,7 @@
 #include "wireless.h"
 #include "protocol.h"
 #include "settings.h"
+#include "theme.h"
 
 // Read and validate the server IPv4 address from the SD card.
 // Accept a UTF-8 BOM and surrounding whitespace so files saved by common
@@ -29,35 +30,50 @@ static bool app_screen_selected(const padlink_settings_t *settings,
 static void clear_app_screens(const padlink_settings_t *settings)
 {
 	gfxScreen_t screens[2] = { GFX_TOP, GFX_BOTTOM };
+	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
 	int i;
 
 	for (i = 0; i < 2; i++)
 	{
 		u16 width = 0;
-		if (app_screen_selected(settings, screens[i]))
-			clearScreenOn(screens[i]);
-		else
+		u16 height = 0;
+
+		gfxGetFramebuffer(screens[i], GFX_LEFT, &width, &height);
+		clearScreenOn(screens[i]);
+		drawBoxScreen(screens[i], 0, 0, height, 240,
+			palette->background.r, palette->background.g, palette->background.b);
+		if (!app_screen_selected(settings, screens[i]) && !settings->blackout_unused)
 		{
-			clearScreenOn(screens[i]);
-			if (!settings->blackout_unused)
-			{
-				gfxGetFramebuffer(screens[i], GFX_LEFT, NULL, &width);
-				drawBoxScreen(screens[i], 8, 8, width - 16, 24, 28, 52, 92);
-				drawStringScreen(screens[i], 16, 16, "SYS-PADLINK");
-				drawStringScreen(screens[i], 12, 60, "STATUS DISPLAY");
-				drawStringScreen(screens[i], 12, 80, "MENU ON %s SCREEN",
-					settings->menu_display == PADLINK_MENU_DISPLAY_TOP
-						? "TOP" : "BOTTOM");
-				drawStringScreen(screens[i], 12, 120, "BLACKOUT UNUSED: OFF");
-			}
+			drawBoxScreen(screens[i], 7, 7, height - 14, 226,
+				palette->border.r, palette->border.g, palette->border.b);
+			drawBoxScreen(screens[i], 8, 8, height - 16, 224,
+				palette->panel.r, palette->panel.g, palette->panel.b);
+			drawBoxScreen(screens[i], 8, 8, height - 16, 24,
+				palette->header.r, palette->header.g, palette->header.b);
+			drawStringScreenColor(screens[i], 16, 16,
+				palette->selected_text.r, palette->selected_text.g, palette->selected_text.b,
+				palette->shadow.r, palette->shadow.g, palette->shadow.b, "SYS-PADLINK");
+			drawStringScreenColor(screens[i], 12, 60,
+				palette->text.r, palette->text.g, palette->text.b,
+				palette->shadow.r, palette->shadow.g, palette->shadow.b, "STATUS DISPLAY");
+			drawStringScreenColor(screens[i], 12, 80,
+				palette->muted.r, palette->muted.g, palette->muted.b,
+				palette->shadow.r, palette->shadow.g, palette->shadow.b,
+				"MENU ON %s SCREEN",
+				settings->menu_display == PADLINK_MENU_DISPLAY_TOP ? "TOP" : "BOTTOM");
+			drawStringScreenColor(screens[i], 12, 120,
+				palette->muted.r, palette->muted.g, palette->muted.b,
+				palette->shadow.r, palette->shadow.g, palette->shadow.b,
+				"BLACKOUT UNUSED: OFF");
 		}
 	}
 }
 
-static void draw_app_string(const padlink_settings_t *settings,
-	int x, int y, const char *format, ...)
+static void draw_app_string_color(const padlink_settings_t *settings,
+	int x, int y, const padlink_color_t *color, const char *format, ...)
 {
 	gfxScreen_t screens[2] = { GFX_TOP, GFX_BOTTOM };
+	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
 	char line[192];
 	va_list args;
 	int i;
@@ -67,7 +83,30 @@ static void draw_app_string(const padlink_settings_t *settings,
 	va_end(args);
 	for (i = 0; i < 2; i++)
 		if (app_screen_selected(settings, screens[i]))
-			drawStringScreen(screens[i], x, y, "%s", line);
+			drawStringScreenColor(screens[i], x, y,
+				color->r, color->g, color->b,
+				palette->shadow.r, palette->shadow.g, palette->shadow.b,
+				"%s", line);
+}
+
+static void draw_app_string(const padlink_settings_t *settings,
+	int x, int y, const char *format, ...)
+{
+	gfxScreen_t screens[2] = { GFX_TOP, GFX_BOTTOM };
+	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
+	char line[192];
+	va_list args;
+	int i;
+
+	va_start(args, format);
+	vsnprintf(line, sizeof(line), format, args);
+	va_end(args);
+	for (i = 0; i < 2; i++)
+		if (app_screen_selected(settings, screens[i]))
+			drawStringScreenColor(screens[i], x, y,
+				palette->text.r, palette->text.g, palette->text.b,
+				palette->shadow.r, palette->shadow.g, palette->shadow.b,
+				"%s", line);
 }
 
 static char *readSettings(void)
@@ -379,8 +418,10 @@ int main(void)
 			draw_app_string(&settings, 8, 92, "RIGHT STICK: %d %d",
 				packet_payload_input.analog_right_x,
 				packet_payload_input.analog_right_y);
-			draw_app_string(&settings, 8, 108, "SWITCH UDP: %s",
-				status_probe_ok ? "REPLY OK" : "NO REPLY");
+			draw_app_string_color(&settings, 8, 108,
+				status_probe_ok ? &padlink_theme_get(settings.theme)->positive
+					: &padlink_theme_get(settings.theme)->muted,
+				"SWITCH UDP: %s", status_probe_ok ? "REPLY OK" : "NO REPLY");
 			draw_app_string(&settings, 8, 124, "LAST: %s", last_ack);
 			draw_app_string(&settings, 8, 144, "TOUCH RIGHT STICK: %s",
 				settings.touchscreen_right_stick ? "ON" : "OFF");
