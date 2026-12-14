@@ -232,7 +232,7 @@ int main(void)
 	u32		tx_count = 0;
 	u32		rx_count = 0;
 	char		last_ack[96] = "Waiting for input ACK";
-	char		switch_status[96] = "STATUS: NOT QUERIED";
+	char		switch_status[128] = "STATUS: NOT QUERIED";
 	char		receive_buffer[128];
 	bool		status_probe_ok = false;
 
@@ -448,10 +448,11 @@ int main(void)
 			draw_app_string(&settings, 8, 124, "SW: %.35s", switch_status);
 			draw_app_string(&settings, 8, 140, "%.35s",
 				strlen(switch_status) > 35 ? switch_status + 35 : "");
-			draw_app_string(&settings, 8, 160, "ACK: %.35s", last_ack);
-			draw_app_string(&settings, 8, 180, "TOUCH RIGHT STICK: %s",
+			draw_app_string(&settings, 8, 156, "%.35s",
+				strlen(switch_status) > 70 ? switch_status + 70 : "");
+			draw_app_string(&settings, 8, 176, "ACK: %.30s", last_ack);
+			draw_app_string(&settings, 8, 196, "TOUCH RIGHT STICK: %s",
 				settings.touchscreen_right_stick ? "ON" : "OFF");
-			draw_app_string(&settings, 8, 196, "Touch center, drag to aim.");
 			draw_app_string(&settings, 8, 216, "START + SELECT: exit");
 			gfxFlushBuffers();
 			gfxSwapBuffers();
