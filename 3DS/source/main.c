@@ -126,6 +126,7 @@ int main(void)
 	char		receive_buffer[128];
 
 	padlink_settings_defaults(&settings);
+	socket_fd = -1;
 	acInit();
 	gfxInitDefault();
 	/* Keep both LCD framebuffers in the 3-byte BGR8 format expected by drawing.c. */
@@ -197,7 +198,20 @@ int main(void)
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
-	server_ip = discover_server_ip();
+	socket_fd = open_socket(PORT);
+	if (socket_fd < 0)
+	{
+		clear_app_screens(&settings);
+		draw_app_string(&settings, 10, 10, "Could not bind UDP port %d.", PORT);
+		draw_app_string(&settings, 10, 30, "Error: %d", errno);
+		draw_app_string(&settings, 10, 50, "Press START + SELECT to exit.");
+		gfxFlushBuffers();
+		gfxSwapBuffers();
+		svcSleepThread(2000000000LL);
+		goto exit;
+	}
+
+	server_ip = discover_server_ip(socket_fd);
 	if (server_ip == NULL)
 		server_ip = readSettings();
 	if (server_ip == NULL)
@@ -218,19 +232,6 @@ int main(void)
 	gfxSwapBuffers();
 
 	// Bind the local client socket to the same UDP port used by the protocol.
-	socket_fd = open_socket(PORT);
-	if (socket_fd < 0)
-	{
-		clear_app_screens(&settings);
-		draw_app_string(&settings, 10, 10, "Could not bind UDP port %d.", PORT);
-		draw_app_string(&settings, 10, 30, "Error: %d", errno);
-		draw_app_string(&settings, 10, 50, "Press START + SELECT to exit.");
-		gfxFlushBuffers();
-		gfxSwapBuffers();
-		svcSleepThread(2000000000LL);
-		goto exit;
-	}
-
 	clear_app_screens(&settings);
 	draw_app_string(&settings, 10, 10, "PADLINK / AZAHAR CLIENT");
 	draw_app_string(&settings, 10, 30, "Switch: %s", server_ip);
@@ -352,6 +353,11 @@ int main(void)
 // 	send_input(socket_fd, server_ip, packet_input);
 
 	// Shut down only services that were successfully initialised.
+	if (socket_fd >= 0)
+	{
+		close(socket_fd);
+		socket_fd = -1;
+	}
 	if (soc_initialized)
 		socExit();
 	free(soc_buffer);
