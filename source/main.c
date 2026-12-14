@@ -57,6 +57,8 @@ static Result				udp_last_apply_result;
 static int					udp_last_ack_errno;
 static bool v2_sequence_initialized = false;
 static u16 v2_last_sequence = 0;
+static Result hiddbg_init_result = 0;
+static Result socket_init_result = 0;
 static const SocketInitConfig	sockInitConf =
 {
 	.udp_tx_buf_size = 0x2600,
@@ -238,6 +240,7 @@ void __appInit(void)
 		diagAbortWithResult(MAKERESULT(Module_Libnx, LibnxError_InitFail_HID));
 
 	rc = hiddbgInitialize();
+	hiddbg_init_result = rc;
 	if (R_FAILED(rc))
 	{
 		// printf("hiddbgInitialize(): 0x%x\n", rc)
@@ -254,8 +257,8 @@ void __appInit(void)
 	}
 
 	rc = socketInitialize(&sockInitConf);
-	// if (R_FAILED(rc))
-	// 	fatalThrow(rc);
+	socket_init_result = rc;
+	// Keep the result for the DEBUG SD-card startup report.
 
 #ifdef DEBUG
 	fsInitialize();
@@ -282,11 +285,55 @@ void __appExit(void)
 
 int main(int argc, char *argv[])
 {
-	if (init_flag == 0 || init_all() != 0)
-		return (1);
+	int init_result;
 
 #ifdef DEBUG
-	arq = fopen("log.log", "w");
+	arq = fopen("sdmc:/sys-padlink-debug.log", "w");
+	if (arq != NULL)
+	{
+		fprintf(arq, "Sys-PadLink startup diagnostics\\n");
+		fprintf(arq, "hiddbgInitialize=0x%08X\\n", (unsigned int)hiddbg_init_result);
+		fprintf(arq, "socketInitialize=0x%08X\\n", (unsigned int)socket_init_result);
+		fprintf(arq, "init_flag=%u workmem=%s\\n",
+			(unsigned int)init_flag, workmem != NULL ? "allocated" : "NULL");
+		fflush(arq);
+	}
+#endif
+
+	if (init_flag == 0)
+	{
+#ifdef DEBUG
+		if (arq != NULL)
+		{
+			fprintf(arq, "ABORT: init_flag is zero; hiddbg init or workmem allocation failed.\\n");
+			fclose(arq);
+			arq = NULL;
+		}
+#endif
+		return (1);
+	}
+
+	init_result = init_all();
+	if (init_result != 0)
+	{
+#ifdef DEBUG
+		if (arq != NULL)
+		{
+			fprintf(arq, "ABORT: init_all failed, result=%d\\n", init_result);
+			fclose(arq);
+			arq = NULL;
+		}
+#endif
+		return (1);
+	}
+
+#ifdef DEBUG
+	if (arq != NULL)
+	{
+		fprintf(arq, "READY: UDP socket bound to port %u, fd=%d\\n",
+			(unsigned int)PORT, socket_fd);
+		fflush(arq);
+	}
 #endif
 
 	while (appletMainLoop())
@@ -301,6 +348,13 @@ int main(int argc, char *argv[])
 			(struct sockaddr *)&cliaddr, &cliaddr_len);
 		if (n < 0)
 		{
+#ifdef DEBUG
+			if (arq != NULL)
+			{
+				fprintf(arq, "recvfrom failed errno=%d\\n", errno);
+				fflush(arq);
+			}
+#endif
 			if (errno == EINTR)
 				continue ;
 			break ;
@@ -308,6 +362,17 @@ int main(int argc, char *argv[])
 		if (n == 0)
 			continue ;
 		udp_datagrams_received++;
+#ifdef DEBUG
+		if (arq != NULL && udp_datagrams_received <= 40)
+		{
+			char peer_ip[INET_ADDRSTRLEN] = "unknown";
+			inet_ntop(AF_INET, &cliaddr.sin_addr, peer_ip, sizeof(peer_ip));
+			fprintf(arq, "RX #%lu size=%ld from=%s:%u\\n",
+				(unsigned long)udp_datagrams_received, (long)n, peer_ip,
+				(unsigned int)ntohs(cliaddr.sin_port));
+			fflush(arq);
+		}
+#endif
 
 		if (handle_diagnostic_command(receive_buffer, n))
 			continue ;
