@@ -220,15 +220,13 @@ static void draw_main_menu_on_screen(const padlink_settings_t *settings,
 	int selected, gfxScreen_t screen)
 {
 	char line[72];
-	u16 fb_width = 0;
-	u16 screen_width;
+	u16 screen_width = 0;
 	int i;
 	const int first_y = 36;
 	const int row_height = 18;
 
-	gfxGetFramebuffer(screen, GFX_LEFT, &fb_width, NULL);
-	screen_width = (screen == GFX_TOP) ? 400 : 320;
-	(void)fb_width;
+	/* libctru's framebuffer height is the logical width after rotation. */
+	gfxGetFramebuffer(screen, GFX_LEFT, NULL, &screen_width);
 	draw_menu_header(screen, "SYS-PADLINK / PRO CONTROLLER");
 	for (i = 0; i < 9; i++)
 	{
@@ -282,8 +280,9 @@ static void draw_mapping_menu_on_screen(const padlink_settings_t *settings,
 {
 	char line[64];
 	int i;
-	int screen_width = screen == GFX_TOP ? 400 : 320;
+	u16 screen_width = 0;
 
+	gfxGetFramebuffer(screen, GFX_LEFT, NULL, &screen_width);
 	draw_menu_header(screen, "BUTTON MAPPING / PRO CONTROLLER");
 	for (i = 0; i < PADLINK_BUTTON_TARGET_COUNT; i++)
 	{
