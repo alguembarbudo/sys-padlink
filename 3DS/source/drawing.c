@@ -176,7 +176,8 @@ void drawBoxScreen(gfxScreen_t screen, int x, int y, int box_width,
 }
 
 static void draw_string_to_framebuffer(u8 *fb, u16 width, u16 height,
-	int sx, int sy, const char *str)
+	int sx, int sy, const char *str,
+	u8 r, u8 g, u8 b, u8 shadow_r, u8 shadow_g, u8 shadow_b)
 {
 	size_t i;
 
@@ -202,9 +203,9 @@ static void draw_string_to_framebuffer(u8 *fb, u16 width, u16 height,
 				if (bits & mask)
 				{
 					draw_pixel_to_framebuffer(fb, width, height,
-						sx + col, sy + row, 255, 255, 255);
+						sx + col, sy + row, r, g, b);
 					draw_pixel_to_framebuffer(fb, width, height,
-						sx + col, sy + row + 1, 0, 0, 0);
+						sx + col, sy + row + 1, shadow_r, shadow_g, shadow_b);
 				}
 				mask >>= 1;
 			}
@@ -225,7 +226,25 @@ void drawStringScreen(gfxScreen_t screen, int sx, int sy,
 	va_start(args, format);
 	vsnprintf(str, sizeof(str), format, args);
 	va_end(args);
-	draw_string_to_framebuffer(fb, width, height, sx, sy, str);
+	draw_string_to_framebuffer(fb, width, height, sx, sy, str,
+		255, 255, 255, 0, 0, 0);
+}
+
+void drawStringScreenColor(gfxScreen_t screen, int sx, int sy,
+	u8 r, u8 g, u8 b, u8 shadow_r, u8 shadow_g, u8 shadow_b,
+	const char *format, ...)
+{
+	u16 width = 0;
+	u16 height = 0;
+	u8 *fb = get_screen_framebuffer(screen, &width, &height);
+	char str[1024];
+	va_list args;
+
+	va_start(args, format);
+	vsnprintf(str, sizeof(str), format, args);
+	va_end(args);
+	draw_string_to_framebuffer(fb, width, height, sx, sy, str,
+		r, g, b, shadow_r, shadow_g, shadow_b);
 }
 
 /* Compatibility helpers: a supplied framebuffer is the 400x240 top screen. */
@@ -281,7 +300,8 @@ void drawStringFramebuffer(u8 *fb, int sx, int sy, char *format, ...)
 	va_start(args, format);
 	vsnprintf(str, sizeof(str), format, args);
 	va_end(args);
-	draw_string_to_framebuffer(fb, width, height, sx, sy, str);
+	draw_string_to_framebuffer(fb, width, height, sx, sy, str,
+		255, 255, 255, 0, 0, 0);
 }
 
 static u32 brightnessMain;
