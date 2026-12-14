@@ -44,6 +44,12 @@ HiddbgHdlsDeviceInfo	controller_device =
 int								socket_fd = -1;
 struct sockaddr_in				servaddr;
 struct sockaddr_in				cliaddr;
+static u32					udp_datagrams_received;
+static u32					udp_input_packets_received;
+static u32					udp_input_acks_sent;
+static u32					udp_last_datagram_size;
+static int					udp_last_ack_result;
+static int					udp_last_ack_errno;
 static const SocketInitConfig	sockInitConf =
 {
 	.udp_tx_buf_size = 0x2600,
@@ -70,6 +76,18 @@ static void send_diagnostic_reply(const char *message)
 		(struct sockaddr *)&cliaddr, sizeof(cliaddr));
 }
 
+static void send_input_ack(const char *message)
+{
+	ssize_t result;
+
+	result = sendto(socket_fd, message, strlen(message), 0,
+		(struct sockaddr *)&cliaddr, sizeof(cliaddr));
+	udp_last_ack_result = (int)result;
+	udp_last_ack_errno = result < 0 ? errno : 0;
+	if (result >= 0)
+		udp_input_acks_sent++;
+}
+
 /*
  * Diagnostic commands are text datagrams reserved for direct PC-to-Switch
  * testing. They do not change the normal 25-byte 3DS input protocol.
@@ -88,8 +106,14 @@ static bool handle_diagnostic_command(const u8 *data, ssize_t size)
 		attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
 			session_id, controller_handle, &attached);
 		snprintf(response, sizeof(response),
-			"PADLINK_STATUS attached=%u attach_rc=0x%08X",
-			attached ? 1U : 0U, (unsigned int)attached_rc);
+			"PADLINK_STATUS rx=%lu in=%lu ack=%lu size=%lu send=%d err=%d",
+			(unsigned long)udp_datagrams_received,
+			(unsigned long)udp_input_packets_received,
+			(unsigned long)udp_input_acks_sent,
+			(unsigned long)udp_last_datagram_size,
+			udp_last_ack_result, udp_last_ack_errno);
+		(void)attached;
+		(void)attached_rc;
 		send_diagnostic_reply(response);
 		return true;
 	}
@@ -231,6 +255,8 @@ int main(int argc, char *argv[])
 		}
 		if (n == 0)
 			continue ;
+		udp_datagrams_received++;
+		udp_last_datagram_size = (u32)n;
 
 		if (handle_diagnostic_command(receive_buffer, n))
 			continue ;
@@ -254,6 +280,7 @@ int main(int argc, char *argv[])
 			send_diagnostic_reply(response);
 			continue ;
 		}
+		udp_input_packets_received++;
 		memcpy(&new_device_state, receive_buffer, sizeof(packet));
 
 		// if (new_device_state.magic_number != MAGIC_NUMBER)
@@ -285,7 +312,7 @@ int main(int argc, char *argv[])
 				"PADLINK_INPUT rc=0x%08X keys=0x%08X",
 				(unsigned int)apply_result,
 				(unsigned int)new_device_state.payload.keys);
-			send_diagnostic_reply(response);
+			send_input_ack(response);
 			if (apply_result != 0)
 				continue ;
 		}
