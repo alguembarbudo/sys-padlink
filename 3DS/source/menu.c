@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
 
 #include <3ds.h>
 #include "drawing.h"
@@ -17,6 +16,13 @@ static const char *profile_names[] =
 	"X / Y SWAP"
 };
 
+static const char *display_names[] =
+{
+	"BOTH",
+	"TOP",
+	"BOTTOM"
+};
+
 static const char *target_names[PADLINK_BUTTON_TARGET_COUNT] =
 {
 	"A", "B", "X", "Y", "L", "R", "ZL", "ZR",
@@ -29,6 +35,44 @@ static const char *source_names[PADLINK_BUTTON_SOURCE_COUNT] =
 	"UP", "DOWN", "LEFT", "RIGHT"
 };
 
+static bool screen_is_selected(const padlink_settings_t *settings,
+	gfxScreen_t screen)
+{
+	if (settings->menu_display == PADLINK_MENU_DISPLAY_BOTH)
+		return true;
+	if (settings->menu_display == PADLINK_MENU_DISPLAY_TOP)
+		return screen == GFX_TOP;
+	return screen == GFX_BOTTOM;
+}
+
+static gfxScreen_t inactive_screen(const padlink_settings_t *settings)
+{
+	return settings->menu_display == PADLINK_MENU_DISPLAY_TOP
+		? GFX_BOTTOM : GFX_TOP;
+}
+
+static void draw_inactive_screen(const padlink_settings_t *settings)
+{
+	gfxScreen_t screen;
+	u16 width = 0;
+	u16 height = 0;
+
+	if (settings->menu_display == PADLINK_MENU_DISPLAY_BOTH)
+		return ;
+	screen = inactive_screen(settings);
+	clearScreenOn(screen);
+	if (settings->blackout_unused)
+		return ;
+	gfxGetFramebuffer(screen, GFX_LEFT, &width, &height);
+	drawBoxScreen(screen, 8, 8, width - 16, 26, 28, 52, 92);
+	drawStringScreen(screen, 16, 17, "SYS-PADLINK");
+	drawStringScreen(screen, 14, 60, "MENU ON %s SCREEN",
+		settings->menu_display == PADLINK_MENU_DISPLAY_TOP ? "TOP" : "BOTTOM");
+	drawStringScreen(screen, 14, 84, "Use the other display");
+	drawStringScreen(screen, 14, 100, "for controller setup.");
+	drawStringScreen(screen, 14, 144, "BLACKOUT UNUSED: OFF");
+}
+
 static void apply_profile(padlink_settings_t *settings, u8 profile)
 {
 	static const u8 standard[PADLINK_BUTTON_TARGET_COUNT] =
@@ -40,6 +84,8 @@ static void apply_profile(padlink_settings_t *settings, u8 profile)
 		PADLINK_SOURCE_LEFT, PADLINK_SOURCE_RIGHT
 	};
 
+	if (profile >= 3)
+		profile = 0;
 	memcpy(settings->button_map, standard, sizeof(standard));
 	if (profile == 1)
 	{
@@ -61,6 +107,8 @@ void padlink_settings_defaults(padlink_settings_t *settings)
 		return ;
 	memset(settings, 0, sizeof(*settings));
 	settings->touchscreen_right_stick = 1;
+	settings->menu_display = PADLINK_MENU_DISPLAY_BOTH;
+	settings->blackout_unused = 0;
 	apply_profile(settings, 0);
 }
 
@@ -68,12 +116,11 @@ void padlink_settings_load(padlink_settings_t *settings)
 {
 	FILE *file;
 	char line[160];
-	char *value;
 	char *token;
-	unsigned int profile;
-	unsigned int touch;
+	unsigned int parsed_value;
 	unsigned int index;
 	unsigned long parsed;
+	u8 saved_map[PADLINK_BUTTON_TARGET_COUNT];
 	bool map_loaded = false;
 
 	if (settings == NULL)
@@ -85,40 +132,52 @@ void padlink_settings_load(padlink_settings_t *settings)
 	{
 		if (strncmp(line, "profile=", 8) == 0)
 		{
-			if (sscanf(line + 8, "%u", &profile) == 1 && profile < 3)
-				settings->profile = (u8)profile;
+			if (sscanf(line + 8, "%u", &parsed_value) == 1 && parsed_value < 3)
+				settings->profile = (u8)parsed_value;
 		}
 		else if (strncmp(line, "touchscreen_right_stick=", 24) == 0)
 		{
-			if (sscanf(line + 24, "%u", &touch) == 1)
-				settings->touchscreen_right_stick = touch ? 1 : 0;
+			if (sscanf(line + 24, "%u", &parsed_value) == 1)
+				settings->touchscreen_right_stick = parsed_value ? 1 : 0;
 		}
 		else if (strncmp(line, "custom_mapping=", 15) == 0)
 		{
-			if (sscanf(line + 15, "%u", &touch) == 1)
-				settings->custom_mapping = touch ? 1 : 0;
+			if (sscanf(line + 15, "%u", &parsed_value) == 1)
+				settings->custom_mapping = parsed_value ? 1 : 0;
+		}
+		else if (strncmp(line, "menu_display=", 13) == 0)
+		{
+			if (sscanf(line + 13, "%u", &parsed_value) == 1
+				&& parsed_value <= PADLINK_MENU_DISPLAY_BOTTOM)
+				settings->menu_display = (u8)parsed_value;
+		}
+		else if (strncmp(line, "blackout_unused=", 16) == 0)
+		{
+			if (sscanf(line + 16, "%u", &parsed_value) == 1)
+				settings->blackout_unused = parsed_value ? 1 : 0;
 		}
 		else if (strncmp(line, "map=", 4) == 0)
 		{
-			value = line + 4;
 			index = 0;
-			token = strtok(value, ",\r\n");
+			token = strtok(line + 4, ",\r\n");
 			while (token != NULL && index < PADLINK_BUTTON_TARGET_COUNT)
 			{
 				parsed = strtoul(token, NULL, 10);
 				if (parsed >= PADLINK_BUTTON_SOURCE_COUNT)
 					break ;
-				settings->button_map[index++] = (u8)parsed;
+				saved_map[index++] = (u8)parsed;
 				token = strtok(NULL, ",\r\n");
 			}
-			if (index != PADLINK_BUTTON_TARGET_COUNT)
-				padlink_settings_defaults(settings);
-			else
+			if (index == PADLINK_BUTTON_TARGET_COUNT)
 				map_loaded = true;
+			else
+				map_loaded = false;
 		}
 	}
 	fclose(file);
-	if (!map_loaded)
+	if (map_loaded)
+		memcpy(settings->button_map, saved_map, sizeof(saved_map));
+	else
 		apply_profile(settings, settings->profile);
 }
 
@@ -136,6 +195,8 @@ void padlink_settings_save(const padlink_settings_t *settings)
 	fprintf(file, "touchscreen_right_stick=%u\n",
 		(unsigned int)settings->touchscreen_right_stick);
 	fprintf(file, "custom_mapping=%u\n", (unsigned int)settings->custom_mapping);
+	fprintf(file, "menu_display=%u\n", (unsigned int)settings->menu_display);
+	fprintf(file, "blackout_unused=%u\n", (unsigned int)settings->blackout_unused);
 	fprintf(file, "map=");
 	for (i = 0; i < PADLINK_BUTTON_TARGET_COUNT; i++)
 		fprintf(file, "%s%u", i == 0 ? "" : ",",
@@ -144,96 +205,148 @@ void padlink_settings_save(const padlink_settings_t *settings)
 	fclose(file);
 }
 
-static void draw_menu_header(const char *title)
+static void draw_menu_header(gfxScreen_t screen, const char *title)
 {
-	u8 *top_frame;
+	u16 width = 0;
+	u16 height = 0;
 
-	clearScreen();
-	drawBox(4, 4, 312, 22, 28, 52, 92);
-	drawString(12, 10, "%s", title);
-
-	// Use the top 400x240 display for context and setup hints while
-	// keeping the selectable menu on the touchscreen.
-	top_frame = gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL);
-	if (top_frame != NULL)
-	{
-		memset(top_frame, 0, 400 * 240 * 3);
-		drawBoxFramebuffer(top_frame, 8, 8, 384, 30, 28, 52, 92);
-		drawStringFramebuffer(top_frame, 18, 18,
-			"SYS-PADLINK  /  NINTENDO SWITCH PRO CONTROLLER");
-		drawStringFramebuffer(top_frame, 18, 66, (char *)title);
-		drawStringFramebuffer(top_frame, 18, 106,
-			"Circle Pad: left analog stick");
-		drawStringFramebuffer(top_frame, 18, 126,
-			"Bottom touchscreen: optional right analog stick");
-		drawStringFramebuffer(top_frame, 18, 166,
-			"Use the 3DS D-Pad and A/B buttons to configure.");
-		drawStringFramebuffer(top_frame, 18, 190,
-			"Settings are saved to the SD card.");
-	}
+	gfxGetFramebuffer(screen, GFX_LEFT, &width, &height);
+	clearScreenOn(screen);
+	drawBoxScreen(screen, 5, 5, width - 10, 23, 28, 52, 92);
+	drawStringScreen(screen, 12, 12, "%s", title);
 }
 
-static void draw_main_menu(const padlink_settings_t *settings, int selected)
+static void draw_main_menu_on_screen(const padlink_settings_t *settings,
+	int selected, gfxScreen_t screen)
 {
-	char line[64];
-	const int first_y = 42;
-	const int row_height = 22;
+	char line[72];
 	int i;
+	const int first_y = 36;
+	const int row_height = 18;
 
-	draw_menu_header("SYS-PADLINK  /  PRO CONTROLLER");
-	for (i = 0; i < 6; i++)
+	draw_menu_header(screen, "SYS-PADLINK / PRO CONTROLLER");
+	for (i = 0; i < 9; i++)
 	{
 		int y = first_y + i * row_height;
 		if (i == selected)
-			drawBox(7, y - 3, 306, 17, 48, 76, 116);
+			drawBoxScreen(screen, 6, y - 2, 308, 15, 36, 68, 112);
 		switch (i)
 		{
 			case 0:
-				drawString(16, y, "START PADLINK");
+				drawStringScreen(screen, 14, y, "START PADLINK");
 				break ;
 			case 1:
 				snprintf(line, sizeof(line), "PROFILE: %s%s",
 					profile_names[settings->profile],
 					settings->custom_mapping ? " *" : "");
-				drawString(16, y, "%s", line);
+				drawStringScreen(screen, 14, y, "%s", line);
 				break ;
 			case 2:
-				drawString(16, y, "BUTTON MAPPING");
+				drawStringScreen(screen, 14, y, "BUTTON MAPPING");
 				break ;
 			case 3:
-				drawString(16, y, "TOUCH RIGHT STICK: %s",
+				drawStringScreen(screen, 14, y, "TOUCH RIGHT STICK: %s",
 					settings->touchscreen_right_stick ? "ON" : "OFF");
 				break ;
 			case 4:
-				drawString(16, y, "SAVE SETTINGS");
+				drawStringScreen(screen, 14, y, "MENU SCREEN: %s",
+					display_names[settings->menu_display]);
+				break ;
+			case 5:
+				drawStringScreen(screen, 14, y, "BLACKOUT UNUSED: %s",
+					settings->blackout_unused ? "ON" : "OFF");
+				break ;
+			case 6:
+				drawStringScreen(screen, 14, y, "INPUT TEST");
+				break ;
+			case 7:
+				drawStringScreen(screen, 14, y, "SAVE SETTINGS");
 				break ;
 			default:
-				drawString(16, y, "EXIT");
+				drawStringScreen(screen, 14, y, "EXIT");
 				break ;
 		}
 	}
-	drawString(8, 190, "UP/DOWN: SELECT   A: CONFIRM");
-	drawString(8, 204, "LEFT/RIGHT: CHANGE PROFILE");
-	drawString(8, 220, "Settings: 3ds/padlink.cfg");
+	drawStringScreen(screen, 8, 202, "UP/DOWN: SELECT   A: CONFIRM");
+	drawStringScreen(screen, 8, 214, "LEFT/RIGHT: CHANGE VALUE");
+	drawStringScreen(screen, 8, 226, "PADLINK CFG: SD CARD");
 }
 
-static void draw_mapping_menu(const padlink_settings_t *settings, int selected)
+static void draw_mapping_menu_on_screen(const padlink_settings_t *settings,
+	int selected, gfxScreen_t screen)
 {
 	char line[64];
 	int i;
 
-	draw_menu_header("BUTTON MAPPING  /  PRO CONTROLLER");
+	draw_menu_header(screen, "BUTTON MAPPING / PRO CONTROLLER");
 	for (i = 0; i < PADLINK_BUTTON_TARGET_COUNT; i++)
 	{
-		int y = 34 + i * 12;
+		int y = 31 + i * 11;
 		if (i == selected)
-			drawBox(4, y - 2, 312, 11, 48, 76, 116);
+			drawBoxScreen(screen, 4, y - 1, 312, 10, 36, 68, 112);
 		snprintf(line, sizeof(line), "%-10s <- %s", target_names[i],
 			source_names[settings->button_map[i]]);
-		drawString(8, y, "%s", line);
+		drawStringScreen(screen, 8, y, "%s", line);
 	}
-	drawString(8, 210, "UP/DOWN: TARGET  LEFT/RIGHT: SOURCE");
-	drawString(8, 224, "B: BACK   A: NEXT SOURCE");
+	drawStringScreen(screen, 8, 207, "UP/DOWN: TARGET  LEFT/RIGHT: SOURCE");
+	drawStringScreen(screen, 8, 220, "A: NEXT SOURCE   B: BACK");
+}
+
+static void draw_input_test_on_screen(gfxScreen_t screen)
+{
+	circlePosition circle;
+	touchPosition touch;
+	u32 keys;
+	char line[72];
+
+	hidCircleRead(&circle);
+	hidTouchRead(&touch);
+	keys = hidKeysHeld();
+	draw_menu_header(screen, "LIVE INPUT TEST");
+	snprintf(line, sizeof(line), "FACE A:%s B:%s X:%s Y:%s",
+		(keys & KEY_A) ? "ON" : "--", (keys & KEY_B) ? "ON" : "--",
+		(keys & KEY_X) ? "ON" : "--", (keys & KEY_Y) ? "ON" : "--");
+	drawStringScreen(screen, 12, 43, "%s", line);
+	snprintf(line, sizeof(line), "SHOULDERS L:%s R:%s",
+		(keys & KEY_L) ? "ON" : "--", (keys & KEY_R) ? "ON" : "--");
+	drawStringScreen(screen, 12, 62, "%s", line);
+	snprintf(line, sizeof(line), "SYSTEM START:%s SELECT:%s",
+		(keys & KEY_START) ? "ON" : "--", (keys & KEY_SELECT) ? "ON" : "--");
+	drawStringScreen(screen, 12, 81, "%s", line);
+	snprintf(line, sizeof(line), "DPAD U:%s D:%s L:%s R:%s",
+		(keys & KEY_DUP) ? "ON" : "--", (keys & KEY_DDOWN) ? "ON" : "--",
+		(keys & KEY_DLEFT) ? "ON" : "--", (keys & KEY_DRIGHT) ? "ON" : "--");
+	drawStringScreen(screen, 12, 100, "%s", line);
+	snprintf(line, sizeof(line), "CIRCLE PAD: X=%d Y=%d", circle.dx, circle.dy);
+	drawStringScreen(screen, 12, 125, "%s", line);
+	if (keys & KEY_TOUCH)
+		snprintf(line, sizeof(line), "TOUCH: X=%u Y=%u", touch.px, touch.py);
+	else
+		snprintf(line, sizeof(line), "TOUCH: RELEASED");
+	drawStringScreen(screen, 12, 150, "%s", line);
+	drawStringScreen(screen, 12, 207, "Press each control to verify input.");
+	drawStringScreen(screen, 12, 222, "B: BACK TO MENU");
+}
+
+static void draw_menu_frame(const padlink_settings_t *settings,
+	int selected, bool editing_mapping, int mapping_selected,
+	bool input_test)
+{
+	gfxScreen_t screens[2] = { GFX_TOP, GFX_BOTTOM };
+	int i;
+
+	for (i = 0; i < 2; i++)
+	{
+		if (!screen_is_selected(settings, screens[i]))
+			continue ;
+		if (input_test)
+			draw_input_test_on_screen(screens[i]);
+		else if (editing_mapping)
+			draw_mapping_menu_on_screen(settings, mapping_selected, screens[i]);
+		else
+			draw_main_menu_on_screen(settings, selected, screens[i]);
+	}
+	draw_inactive_screen(settings);
 }
 
 bool padlink_menu_run(padlink_settings_t *settings)
@@ -241,6 +354,7 @@ bool padlink_menu_run(padlink_settings_t *settings)
 	int selected = 0;
 	int mapping_selected = 0;
 	bool editing_mapping = false;
+	bool input_test = false;
 	u32 keys;
 
 	if (settings == NULL)
@@ -249,7 +363,12 @@ bool padlink_menu_run(padlink_settings_t *settings)
 	{
 		hidScanInput();
 		keys = hidKeysDown();
-		if (editing_mapping)
+		if (input_test)
+		{
+			if (keys & KEY_B)
+				input_test = false;
+		}
+		else if (editing_mapping)
 		{
 			if (keys & KEY_DUP)
 				mapping_selected = (mapping_selected + PADLINK_BUTTON_TARGET_COUNT - 1) % PADLINK_BUTTON_TARGET_COUNT;
@@ -271,24 +390,21 @@ bool padlink_menu_run(padlink_settings_t *settings)
 			}
 			if (keys & KEY_B)
 				editing_mapping = false;
-			draw_mapping_menu(settings, mapping_selected);
 		}
 		else
 		{
 			if (keys & KEY_DUP)
-				selected = (selected + 5) % 6;
+				selected = (selected + 8) % 9;
 			if (keys & KEY_DDOWN)
-				selected = (selected + 1) % 6;
+				selected = (selected + 1) % 9;
 			if (selected == 1 && (keys & KEY_DLEFT))
-			{
-				u8 profile = (settings->profile + 2) % 3;
-				apply_profile(settings, profile);
-			}
+				apply_profile(settings, (settings->profile + 2) % 3);
 			if (selected == 1 && (keys & KEY_DRIGHT))
-			{
-				u8 profile = (settings->profile + 1) % 3;
-				apply_profile(settings, profile);
-			}
+				apply_profile(settings, (settings->profile + 1) % 3);
+			if (selected == 4 && (keys & KEY_DLEFT))
+				settings->menu_display = (settings->menu_display + 2) % 3;
+			if (selected == 4 && (keys & KEY_DRIGHT))
+				settings->menu_display = (settings->menu_display + 1) % 3;
 			if (keys & KEY_A)
 			{
 				if (selected == 0)
@@ -307,15 +423,22 @@ bool padlink_menu_run(padlink_settings_t *settings)
 					settings->touchscreen_right_stick =
 						!settings->touchscreen_right_stick;
 				else if (selected == 4)
-					padlink_settings_save(settings);
+					settings->menu_display = (settings->menu_display + 1) % 3;
 				else if (selected == 5)
+					settings->blackout_unused = !settings->blackout_unused;
+				else if (selected == 6)
+					input_test = true;
+				else if (selected == 7)
+					padlink_settings_save(settings);
+				else if (selected == 8)
 				{
 					padlink_settings_save(settings);
 					return false;
 				}
 			}
-			draw_main_menu(settings, selected);
 		}
+		draw_menu_frame(settings, selected, editing_mapping,
+			mapping_selected, input_test);
 		gfxFlushBuffers();
 		gspWaitForVBlank();
 		gfxSwapBuffers();

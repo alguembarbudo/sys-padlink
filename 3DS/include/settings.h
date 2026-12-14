@@ -8,6 +8,10 @@
 #define PADLINK_BUTTON_TARGET_COUNT 14
 #define PADLINK_BUTTON_SOURCE_COUNT 13
 
+#define PADLINK_MENU_DISPLAY_BOTH 0
+#define PADLINK_MENU_DISPLAY_TOP 1
+#define PADLINK_MENU_DISPLAY_BOTTOM 2
+
 typedef enum
 {
 	PADLINK_SOURCE_NONE = 0,
@@ -30,6 +34,8 @@ typedef struct
 	u8 profile;
 	u8 touchscreen_right_stick;
 	u8 custom_mapping;
+	u8 menu_display;
+	u8 blackout_unused;
 	u8 button_map[PADLINK_BUTTON_TARGET_COUNT];
 } padlink_settings_t;
 

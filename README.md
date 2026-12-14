@@ -48,6 +48,9 @@ The client opens a native setup menu on the 3DS before initialising the network 
 - **Profile** switches between Standard Pro, A/B Swap, and X/Y Swap presets. Highlight Profile and press left/right or A to cycle presets.
 - **Button Mapping** opens a 14-entry editor. Use D-Pad up/down to select a Switch control and left/right to assign a 3DS input; A advances to the next input and B returns. Choose NONE to disable a target. The same 3DS button may drive more than one Switch button.
 - **Touch Right Stick** enables or disables the bottom touchscreen as the Pro Controller's right analog stick.
+- **Menu Screen** displays the interface on both screens, the top screen, or the bottom screen. The choice also controls which display shows connection status.
+- **Blackout Unused** blanks the screen that is not selected for the menu. This is a visual blackout (black framebuffer), not a hardware backlight shutdown. When disabled, the unused screen shows a small status panel.
+- **Input Test** displays live button, D-Pad, Circle Pad, and touchscreen readings before connecting to the Switch.
 - Settings are saved in `sdmc:/3ds/padlink.cfg` and restored the next time the app starts. The Switch address remains separately stored in `sdmc:/3ds/padlink.ini`.
 
 ### Controls

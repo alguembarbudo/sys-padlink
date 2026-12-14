@@ -4,6 +4,7 @@
 #include <malloc.h>
 #include <errno.h>
 #include <ctype.h>
+#include <stdarg.h>
 
 #include <3ds.h>
 #include "drawing.h"
@@ -14,6 +15,61 @@
 // Read and validate the server IPv4 address from the SD card.
 // Accept a UTF-8 BOM and surrounding whitespace so files saved by common
 // Windows editors do not silently break the static-IP fallback.
+
+static bool app_screen_selected(const padlink_settings_t *settings,
+	gfxScreen_t screen)
+{
+	if (settings->menu_display == PADLINK_MENU_DISPLAY_BOTH)
+		return true;
+	if (settings->menu_display == PADLINK_MENU_DISPLAY_TOP)
+		return screen == GFX_TOP;
+	return screen == GFX_BOTTOM;
+}
+
+static void clear_app_screens(const padlink_settings_t *settings)
+{
+	gfxScreen_t screens[2] = { GFX_TOP, GFX_BOTTOM };
+	int i;
+
+	for (i = 0; i < 2; i++)
+	{
+		u16 width = 0;
+		if (app_screen_selected(settings, screens[i]))
+			clearScreenOn(screens[i]);
+		else
+		{
+			clearScreenOn(screens[i]);
+			if (!settings->blackout_unused)
+			{
+				gfxGetFramebuffer(screens[i], GFX_LEFT, &width, NULL);
+				drawBoxScreen(screens[i], 8, 8, width - 16, 24, 28, 52, 92);
+				drawStringScreen(screens[i], 16, 16, "SYS-PADLINK");
+				drawStringScreen(screens[i], 12, 60, "STATUS DISPLAY");
+				drawStringScreen(screens[i], 12, 80, "MENU ON %s SCREEN",
+					settings->menu_display == PADLINK_MENU_DISPLAY_TOP
+						? "TOP" : "BOTTOM");
+				drawStringScreen(screens[i], 12, 120, "BLACKOUT UNUSED: OFF");
+			}
+		}
+	}
+}
+
+static void draw_app_string(const padlink_settings_t *settings,
+	int x, int y, const char *format, ...)
+{
+	gfxScreen_t screens[2] = { GFX_TOP, GFX_BOTTOM };
+	char line[192];
+	va_list args;
+	int i;
+
+	va_start(args, format);
+	vsnprintf(line, sizeof(line), format, args);
+	va_end(args);
+	for (i = 0; i < 2; i++)
+		if (app_screen_selected(settings, screens[i]))
+			drawStringScreen(screens[i], x, y, "%s", line);
+}
+
 static char *readSettings(void)
 {
 	FILE		*file;
@@ -69,15 +125,16 @@ int main(void)
 	char		last_ack[96] = "Waiting for Switch";
 	char		receive_buffer[128];
 
+	padlink_settings_defaults(&settings);
 	acInit();
 	gfxInitDefault();
-	consoleInit(GFX_TOP, NULL);
+	/* Keep both LCD framebuffers in the 3-byte BGR8 format expected by drawing.c. */
 
 	gfxSetDoubleBuffering(GFX_TOP, false);
 	gfxSetDoubleBuffering(GFX_BOTTOM, false);
 
-	clearScreen();
-	drawString(10, 10, "Initialising FS...");
+	clear_app_screens(&settings);
+	draw_app_string(&settings, 10, 10, "Initialising FS...");
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
@@ -86,14 +143,13 @@ int main(void)
 
 	// Load saved controller preferences and show the native 3DS setup menu
 	// before starting the network client.
-	padlink_settings_defaults(&settings);
 	padlink_settings_load(&settings);
 	if (!padlink_menu_run(&settings))
 		goto exit;
 	padlink_settings_save(&settings);
 
-	clearScreen();
-	drawString(10, 10, "Initialising SOC...");
+	clear_app_screens(&settings);
+	draw_app_string(&settings, 10, 10, "Initialising SOC...");
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
@@ -103,9 +159,9 @@ int main(void)
 	{
 		free(soc_buffer);
 		soc_buffer = NULL;
-		clearScreen();
-		drawString(10, 10, "SOC initialisation failed.");
-		drawString(10, 30, "Press START + SELECT to exit.");
+		clear_app_screens(&settings);
+		draw_app_string(&settings, 10, 10, "SOC initialisation failed.");
+		draw_app_string(&settings, 10, 30, "Press START + SELECT to exit.");
 		gfxFlushBuffers();
 		gfxSwapBuffers();
 		svcSleepThread(2000000000LL);
@@ -121,11 +177,11 @@ int main(void)
 			break;
 
 		hidScanInput();
-		clearScreen();
-		drawString(10, 10, "Waiting for WiFi connection...");
-		drawString(10, 20, "Ensure you are in range of an access point,");
-		drawString(10, 30, "and that wireless communications are enabled.");
-		drawString(10, 50, "You can alternatively press Start and Select to exit.");
+		clear_app_screens(&settings);
+		draw_app_string(&settings, 10, 10, "Waiting for WiFi connection...");
+		draw_app_string(&settings, 10, 20, "Ensure you are in range of an access point,");
+		draw_app_string(&settings, 10, 30, "and that wireless communications are enabled.");
+		draw_app_string(&settings, 10, 50, "You can alternatively press Start and Select to exit.");
 
 		u32 keys = hidKeysHeld();
 		if ((keys & KEY_START) && (keys & KEY_SELECT))
@@ -136,8 +192,8 @@ int main(void)
 		gfxSwapBuffers();
 	}
 
-	clearScreen();
-	drawString(10, 10, "Reading settings...");
+	clear_app_screens(&settings);
+	draw_app_string(&settings, 10, 10, "Reading settings...");
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
@@ -146,18 +202,18 @@ int main(void)
 		server_ip = readSettings();
 	if (server_ip == NULL)
 	{
-		clearScreen();
-		drawString(10, 10, "No valid Switch IPv4 address.");
-		drawString(10, 20, "Check sdmc:/3ds/padlink.ini.");
-		drawString(10, 30, "Use one IPv4 address, e.g. 192.168.0.8.");
+		clear_app_screens(&settings);
+		draw_app_string(&settings, 10, 10, "No valid Switch IPv4 address.");
+		draw_app_string(&settings, 10, 20, "Check sdmc:/3ds/padlink.ini.");
+		draw_app_string(&settings, 10, 30, "Use one IPv4 address, e.g. 192.168.0.8.");
 		gfxFlushBuffers();
 		gfxSwapBuffers();
 		svcSleepThread(3000000000LL);
 		goto exit;
 	}
 
-	clearScreen();
-	// drawString(10, 10, "Connecting to %s on port %d...", settings.IPString, settings.port);
+	clear_app_screens(&settings);
+	// draw_app_string(&settings, 10, 10, "Connecting to %s on port %d...", settings.IPString, settings.port);
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
@@ -165,21 +221,21 @@ int main(void)
 	socket_fd = open_socket(PORT);
 	if (socket_fd < 0)
 	{
-		clearScreen();
-		drawString(10, 10, "Could not bind UDP port %d.", PORT);
-		drawString(10, 30, "Error: %d", errno);
-		drawString(10, 50, "Press START + SELECT to exit.");
+		clear_app_screens(&settings);
+		draw_app_string(&settings, 10, 10, "Could not bind UDP port %d.", PORT);
+		draw_app_string(&settings, 10, 30, "Error: %d", errno);
+		draw_app_string(&settings, 10, 50, "Press START + SELECT to exit.");
 		gfxFlushBuffers();
 		gfxSwapBuffers();
 		svcSleepThread(2000000000LL);
 		goto exit;
 	}
 
-	clearScreen();
-	drawString(10, 10, "PADLINK / AZAHAR CLIENT");
-	drawString(10, 30, "Switch: %s", server_ip);
-	drawString(10, 50, "Waiting for input...");
-	drawString(10, 70, "START + SELECT: exit");
+	clear_app_screens(&settings);
+	draw_app_string(&settings, 10, 10, "PADLINK / AZAHAR CLIENT");
+	draw_app_string(&settings, 10, 30, "Switch: %s", server_ip);
+	draw_app_string(&settings, 10, 50, "Waiting for input...");
+	draw_app_string(&settings, 10, 70, "START + SELECT: exit");
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
@@ -236,21 +292,21 @@ int main(void)
 
 		if ((frame_counter++ % 15) == 0)
 		{
-			clearScreen();
-			drawString(8, 8, "PADLINK / AZAHAR CLIENT");
-			drawString(8, 28, "Switch: %s", server_ip);
-			drawString(8, 44, "TX: %u   RX: %u", (unsigned int)tx_count,
+			clear_app_screens(&settings);
+			draw_app_string(&settings, 8, 8, "PADLINK / AZAHAR CLIENT");
+			draw_app_string(&settings, 8, 28, "Switch: %s", server_ip);
+			draw_app_string(&settings, 8, 44, "TX: %u   RX: %u", (unsigned int)tx_count,
 				(unsigned int)rx_count);
-			drawString(8, 60, "KEYS: %08X", (unsigned int)keys);
-			drawString(8, 76, "LEFT STICK: %d %d", circlePad.dx, circlePad.dy);
-			drawString(8, 92, "RIGHT STICK: %d %d",
+			draw_app_string(&settings, 8, 60, "KEYS: %08X", (unsigned int)keys);
+			draw_app_string(&settings, 8, 76, "LEFT STICK: %d %d", circlePad.dx, circlePad.dy);
+			draw_app_string(&settings, 8, 92, "RIGHT STICK: %d %d",
 				packet_payload_input.analog_right_x,
 				packet_payload_input.analog_right_y);
-			drawString(8, 108, "%s", last_ack);
-			drawString(8, 128, "TOUCH RIGHT STICK: %s",
+			draw_app_string(&settings, 8, 108, "%s", last_ack);
+			draw_app_string(&settings, 8, 128, "TOUCH RIGHT STICK: %s",
 				settings.touchscreen_right_stick ? "ON" : "OFF");
-			drawString(8, 144, "Touch center, drag to aim.");
-			drawString(8, 164, "START + SELECT: exit");
+			draw_app_string(&settings, 8, 144, "Touch center, drag to aim.");
+			draw_app_string(&settings, 8, 164, "START + SELECT: exit");
 			gfxFlushBuffers();
 			gfxSwapBuffers();
 		}

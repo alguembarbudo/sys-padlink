@@ -22,6 +22,10 @@
 //----------------------------------------------------------------------------//
 
 void clearScreen(void);
+void clearScreenOn(gfxScreen_t screen);
+void drawPixelRGBScreen(gfxScreen_t screen, int x, int y, u8 r, u8 g, u8 b);
+void drawBoxScreen(gfxScreen_t screen, int x, int y, int width, int height, u8 r, u8 g, u8 b);
+void drawStringScreen(gfxScreen_t screen, int sx, int sy, const char *format, ...);
 void drawPixelRGBFramebuffer(u8 *fb, int x, int y, u8 r, u8 g, u8 b);
 void drawBoxFramebuffer(u8 *fb, int x, int y, int width, int height, u8 r, u8 g, u8 b);
 void drawStringFramebuffer(u8 *fb, int sx, int sy, char *text, ...);

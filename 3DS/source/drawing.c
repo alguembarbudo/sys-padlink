@@ -105,67 +105,170 @@ static const char fonts[] = { //Fonte 8x8 1BPP
 	, 0x0, 0x10, 0x38, 0x6c, 0xc6, 0xc6, 0xfe, 0x0 //tile:95
 };
 
-inline void clearScreen(void)
+
+static u8 *get_screen_framebuffer(gfxScreen_t screen, u16 *width, u16 *height)
 {
-	u8 *frame = gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL);
-	memset(frame, 0, 320 * 240 * 3);
+	return gfxGetFramebuffer(screen, GFX_LEFT, width, height);
 }
 
-void drawPixelRGBFramebuffer(u8 *fb, int x, int y, u8 r, u8 g, u8 b)
+static void clear_framebuffer(u8 *fb, u16 width, u16 height)
 {
-	y = 240 - y;
-	x = x;
-	u32 v = (y + x * 240) * 3;
-	u8 *topLeftFB = fb ? fb : gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL);
-	topLeftFB[v] = (b >> 3) + ((g & 0x1C) << 3);
-	topLeftFB[v+1] = ((g & 0xE0) >> 5) + (r & 0xF8);
+	if (fb != NULL && width > 0 && height > 0)
+		memset(fb, 0, (size_t)width * height * 3);
 }
 
-inline void drawBoxFramebuffer(u8 *fb, int x, int y, int width, int height, u8 r, u8 g, u8 b)
+static void draw_pixel_to_framebuffer(u8 *fb, u16 width, u16 height,
+	int x, int y, u8 r, u8 g, u8 b)
 {
-	int	lx;
-	int	ly;
+	u32 offset;
 
-	for (lx = x; lx < x + width; lx++)
+	if (fb == NULL || x < 0 || y < 0 || x >= width || y >= height)
+		return ;
+	/* libctru framebuffers are stored sideways: one 240-pixel column at a time. */
+	offset = ((u32)x * height + (height - 1 - (u32)y)) * 3;
+	/* gfxInitDefault() uses GSP_BGR8_OES (three bytes per pixel). */
+	fb[offset] = b;
+	fb[offset + 1] = g;
+	fb[offset + 2] = r;
+}
+
+void clearScreenOn(gfxScreen_t screen)
+{
+	u16 width = 0;
+	u16 height = 0;
+	u8 *fb = get_screen_framebuffer(screen, &width, &height);
+
+	clear_framebuffer(fb, width, height);
+}
+
+void clearScreen(void)
+{
+	clearScreenOn(GFX_BOTTOM);
+}
+
+void drawPixelRGBScreen(gfxScreen_t screen, int x, int y, u8 r, u8 g, u8 b)
+{
+	u16 width = 0;
+	u16 height = 0;
+	u8 *fb = get_screen_framebuffer(screen, &width, &height);
+
+	draw_pixel_to_framebuffer(fb, width, height, x, y, r, g, b);
+}
+
+void drawBoxScreen(gfxScreen_t screen, int x, int y, int box_width,
+	int box_height, u8 r, u8 g, u8 b)
+{
+	u16 width = 0;
+	u16 height = 0;
+	u8 *fb = get_screen_framebuffer(screen, &width, &height);
+	int px;
+	int py;
+
+	if (fb == NULL)
+		return ;
+	for (px = x; px < x + box_width; px++)
+		for (py = y; py < y + box_height; py++)
+			draw_pixel_to_framebuffer(fb, width, height, px, py, r, g, b);
+}
+
+static void draw_string_to_framebuffer(u8 *fb, u16 width, u16 height,
+	int sx, int sy, const char *str)
+{
+	size_t i;
+
+	if (fb == NULL || str == NULL)
+		return ;
+	for (i = 0; str[i] != '\0'; i++)
 	{
-		for(ly = y; ly < y + height; ly++)
-		{
-			drawPixelRGBFramebuffer(fb, lx, ly, r, g, b);
-		}
-	}
-}
+		unsigned char ch = (unsigned char)str[i];
+		int font_index;
+		int row;
 
-void drawStringFramebuffer(u8 *fb, int sx, int sy, char *text, ...)
-{
-	int		i;
-	char	str[1024];
-	va_list	args;
-
-	va_start(args, text);
-	vsnprintf(str, 1023, text, args);
-	va_end(args);
-	for (i = 0; i < strlen(str); i++)
-	{
-		int	fntnum = (str[i] - 32) & 0xFF;
-		int	y;
-		for (y = 0; y < 8; y++)
+		if (ch < 32 || ch > 127)
+			ch = '?';
+		font_index = ch - 32;
+		for (row = 0; row < 8; row++)
 		{
-			//Desenha sprite de 1BPP
-			int	currbyte = fonts[(fntnum * 8) + y];
-			int	x;
-			int	mult = 0x80;
-			for (x = 0; x < 8; x++)
+			int bits = (unsigned char)fonts[font_index * 8 + row];
+			int col;
+			int mask = 0x80;
+
+			for (col = 0; col < 8; col++)
 			{
-				if ((currbyte & mult) == mult)
+				if (bits & mask)
 				{
-					drawPixelRGBFramebuffer(fb, sx + x, sy + y, 0xFF, 0xFF, 0xFF);
-					drawPixelRGBFramebuffer(fb, sx + x, sy + y + 1, 0, 0, 0); //Sombra
+					draw_pixel_to_framebuffer(fb, width, height,
+						sx + col, sy + row, 255, 255, 255);
+					draw_pixel_to_framebuffer(fb, width, height,
+						sx + col, sy + row + 1, 0, 0, 0);
 				}
-				mult /= 2;
+				mask >>= 1;
 			}
 		}
 		sx += 8;
 	}
+}
+
+void drawStringScreen(gfxScreen_t screen, int sx, int sy,
+	const char *format, ...)
+{
+	u16 width = 0;
+	u16 height = 0;
+	u8 *fb = get_screen_framebuffer(screen, &width, &height);
+	char str[1024];
+	va_list args;
+
+	va_start(args, format);
+	vsnprintf(str, sizeof(str), format, args);
+	va_end(args);
+	draw_string_to_framebuffer(fb, width, height, sx, sy, str);
+}
+
+/* Compatibility helpers: a supplied framebuffer is the 400x240 top screen. */
+void drawPixelRGBFramebuffer(u8 *fb, int x, int y, u8 r, u8 g, u8 b)
+{
+	u16 width = 320;
+	u16 height = 240;
+
+	if (fb == NULL)
+		fb = get_screen_framebuffer(GFX_BOTTOM, &width, &height);
+	else
+		width = 400;
+	draw_pixel_to_framebuffer(fb, width, height, x, y, r, g, b);
+}
+
+void drawBoxFramebuffer(u8 *fb, int x, int y, int box_width,
+	int box_height, u8 r, u8 g, u8 b)
+{
+	u16 width = 320;
+	u16 height = 240;
+	int px;
+	int py;
+
+	if (fb == NULL)
+		fb = get_screen_framebuffer(GFX_BOTTOM, &width, &height);
+	else
+		width = 400;
+	for (px = x; px < x + box_width; px++)
+		for (py = y; py < y + box_height; py++)
+			draw_pixel_to_framebuffer(fb, width, height, px, py, r, g, b);
+}
+
+void drawStringFramebuffer(u8 *fb, int sx, int sy, char *format, ...)
+{
+	u16 width = 320;
+	u16 height = 240;
+	char str[1024];
+	va_list args;
+
+	if (fb == NULL)
+		fb = get_screen_framebuffer(GFX_BOTTOM, &width, &height);
+	else
+		width = 400;
+	va_start(args, format);
+	vsnprintf(str, sizeof(str), format, args);
+	va_end(args);
+	draw_string_to_framebuffer(fb, width, height, sx, sy, str);
 }
 
 static u32 brightnessMain;
