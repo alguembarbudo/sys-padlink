@@ -449,11 +449,13 @@ int main(void)
 				status_probe_ok ? &padlink_theme_get(settings.theme)->positive
 					: &padlink_theme_get(settings.theme)->muted,
 				"SWITCH UDP: %s", status_probe_ok ? "REPLY OK" : "NO REPLY");
-			draw_app_string(&settings, 8, 124, "LAST: %s", last_ack);
-			draw_app_string(&settings, 8, 144, "TOUCH RIGHT STICK: %s",
+			draw_app_string(&settings, 8, 124, "LAST: %.33s", last_ack);
+			draw_app_string(&settings, 8, 140, "%.38s",
+				strlen(last_ack) > 33 ? last_ack + 33 : "");
+			draw_app_string(&settings, 8, 160, "TOUCH RIGHT STICK: %s",
 				settings.touchscreen_right_stick ? "ON" : "OFF");
-			draw_app_string(&settings, 8, 160, "Touch center, drag to aim.");
-			draw_app_string(&settings, 8, 180, "START + SELECT: exit");
+			draw_app_string(&settings, 8, 176, "Touch center, drag to aim.");
+			draw_app_string(&settings, 8, 196, "START + SELECT: exit");
 			gfxFlushBuffers();
 			gfxSwapBuffers();
 		}
