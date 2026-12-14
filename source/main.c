@@ -295,7 +295,7 @@ int main(int argc, char *argv[])
 			attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
 				session_id, controller_handle, &attached);
 			response_size = snprintf(discovery_response, sizeof(discovery_response),
-				"Sinal recebido! r=%lu i=%lu b=%lu a=%lu p=%u at=%u rc=%08X",
+				"Sinal recebido! r=%lu i=%lu b=%lu a=%lu p=%u at=%u arc=%08X",
 				(unsigned long)udp_datagrams_received,
 				(unsigned long)udp_input_packets_received,
 				(unsigned long)udp_bad_packets_received,
