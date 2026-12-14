@@ -291,6 +291,8 @@ static void draw_card(const padlink_settings_t *settings, int index,
 	int x = col == 0 ? 8 : 162;
 	int y = CARD_Y + row * CARD_STEP;
 	bool active = (index == selected);
+	static const char *icons[] =
+		{ "P", "C", "M", "R", "D", "B", "T", "I", "S", "X" };
 
 	drawBoxScreen(GFX_BOTTOM, x, y, CARD_WIDTH, CARD_HEIGHT,
 		active ? palette->accent.r : palette->border.r,
@@ -300,10 +302,14 @@ static void draw_card(const padlink_settings_t *settings, int index,
 		active ? palette->selection.r : palette->panel.r,
 		active ? palette->selection.g : palette->panel.g,
 		active ? palette->selection.b : palette->panel.b);
-	draw_text_color(GFX_BOTTOM, x + 7, y + 5,
+	drawBoxScreen(GFX_BOTTOM, x + 5, y + 5, 18, 18,
+		palette->accent.r, palette->accent.g, palette->accent.b);
+	draw_text_color(GFX_BOTTOM, x + 10, y + 10,
+		&palette->selected_text, palette, "%s", icons[index - 1]);
+	draw_text_color(GFX_BOTTOM, x + 28, y + 5,
 		active ? &palette->selected_text : &palette->text,
 		palette, "%s", label);
-	draw_text_color(GFX_BOTTOM, x + 7, y + 17,
+	draw_text_color(GFX_BOTTOM, x + 28, y + 17,
 		&palette->muted, palette, "%s", value);
 }
 
@@ -342,10 +348,10 @@ static void draw_main_menu(const padlink_settings_t *settings, int selected)
 
 	draw_card(settings, 1, selected, "PROFILE", profile);
 	draw_card(settings, 2, selected, "CONTROLLER", skin);
-	draw_card(settings, 3, selected, "BUTTON MAPPING", "EDIT ASSIGNMENTS");
-	draw_card(settings, 4, selected, "TOUCH RIGHT STICK", touch);
+	draw_card(settings, 3, selected, "BUTTON MAP", "EDIT ASSIGNMENTS");
+	draw_card(settings, 4, selected, "RIGHT STICK", touch);
 	draw_card(settings, 5, selected, "MENU SCREEN", display);
-	draw_card(settings, 6, selected, "BLACKOUT UNUSED", blackout);
+	draw_card(settings, 6, selected, "BLACKOUT", blackout);
 	draw_card(settings, 7, selected, "THEME", theme);
 	draw_card(settings, 8, selected, "INPUT TEST", "OPEN TEST PANEL");
 	draw_card(settings, 9, selected, "SAVE SETTINGS", "SAVE TO SD CARD");

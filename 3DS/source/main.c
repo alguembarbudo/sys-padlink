@@ -163,11 +163,8 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 			"MODEL: %s", skin_names[skin]);
 		app_draw_text(GFX_TOP, 18, 180, &palette->muted, palette,
 			"PROFILE: %s", profile_names[profile]);
-		app_draw_text(GFX_TOP, 18, 181, &palette->muted, palette,
-			"RIGHT STICK: %s",
-			settings->touchscreen_right_stick ? "TOUCHSCREEN" : "DISABLED");
 		app_draw_text(GFX_TOP, 18, 196, &palette->muted, palette,
-			"INPUT: %s", keys ? "ACTIVE" : "IDLE");
+			"BUTTON MAP: %s", settings->custom_mapping ? "CUSTOM" : "PRESET");
 
 		app_draw_panel(GFX_TOP, 248, 31, 144, 178,
 			"LINK STATUS", palette);
