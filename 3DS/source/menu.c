@@ -246,18 +246,18 @@ bool padlink_menu_run(padlink_settings_t *settings)
 		keys = hidKeysDown();
 		if (editing_mapping)
 		{
-			if (keys & KEY_UP)
+			if (keys & KEY_DUP)
 				mapping_selected = (mapping_selected + PADLINK_BUTTON_TARGET_COUNT - 1) % PADLINK_BUTTON_TARGET_COUNT;
-			if (keys & KEY_DOWN)
+			if (keys & KEY_DDOWN)
 				mapping_selected = (mapping_selected + 1) % PADLINK_BUTTON_TARGET_COUNT;
-			if (keys & KEY_LEFT)
+			if (keys & KEY_DLEFT)
 			{
 				settings->button_map[mapping_selected] =
 					(settings->button_map[mapping_selected] + PADLINK_BUTTON_SOURCE_COUNT - 1)
 					% PADLINK_BUTTON_SOURCE_COUNT;
 				settings->custom_mapping = 1;
 			}
-			if ((keys & KEY_RIGHT) || (keys & KEY_A))
+			if ((keys & KEY_DRIGHT) || (keys & KEY_A))
 			{
 				settings->button_map[mapping_selected] =
 					(settings->button_map[mapping_selected] + 1)
@@ -270,16 +270,16 @@ bool padlink_menu_run(padlink_settings_t *settings)
 		}
 		else
 		{
-			if (keys & KEY_UP)
+			if (keys & KEY_DUP)
 				selected = (selected + 5) % 6;
-			if (keys & KEY_DOWN)
+			if (keys & KEY_DDOWN)
 				selected = (selected + 1) % 6;
-			if (selected == 1 && (keys & KEY_LEFT))
+			if (selected == 1 && (keys & KEY_DLEFT))
 			{
 				u8 profile = (settings->profile + 2) % 3;
 				apply_profile(settings, profile);
 			}
-			if (selected == 1 && (keys & KEY_RIGHT))
+			if (selected == 1 && (keys & KEY_DRIGHT))
 			{
 				u8 profile = (settings->profile + 1) % 3;
 				apply_profile(settings, profile);
