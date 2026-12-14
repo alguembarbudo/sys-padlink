@@ -344,8 +344,6 @@ int main(void)
 		last_ack, sizeof(last_ack));
 	if (status_probe_ok)
 		snprintf(switch_status, sizeof(switch_status), "%s", last_ack);
-	else if (strncmp(switch_status, "DISCOVERY", 9) == 0)
-		; /* Keep the discovery-side counters visible when STATUS has no reply. */
 
 	clear_app_screens(&settings);
 	// draw_app_string(&settings, 10, 10, "Connecting to %s on port %d...", settings.IPString, settings.port);
