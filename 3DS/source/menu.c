@@ -255,6 +255,7 @@ void padlink_settings_save(const padlink_settings_t *settings)
 	fprintf(file, "custom_mapping=%u\n", (unsigned int)settings->custom_mapping);
 	fprintf(file, "menu_display=%u\n", (unsigned int)settings->menu_display);
 	fprintf(file, "blackout_unused=%u\n", (unsigned int)settings->blackout_unused);
+	fprintf(file, "theme=%u\n", (unsigned int)settings->theme);
 	fprintf(file, "map=");
 	for (i = 0; i < PADLINK_BUTTON_TARGET_COUNT; i++)
 		fprintf(file, "%s%u", i == 0 ? "" : ",",
