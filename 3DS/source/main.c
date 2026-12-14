@@ -276,18 +276,42 @@ int main(void)
 			snprintf(last_ack, sizeof(last_ack), "UDP send error: %d", errno);
 		}
 
-		receive_result = recvfrom(socket_fd, receive_buffer,
-			sizeof(receive_buffer) - 1, MSG_DONTWAIT, NULL, NULL);
-		if (receive_result > 0)
+		/*
+		 * Give the UDP stack a short receive window after transmitting.
+		 * A single immediate MSG_DONTWAIT read can run before the Wi-Fi
+		 * response is delivered; poll() waits for readiness, then recvfrom()
+		 * consumes the datagram without relying on MSG_DONTWAIT support.
+		 */
 		{
-			receive_buffer[receive_result] = '\0';
-			snprintf(last_ack, sizeof(last_ack), "%.*s",
-				(int)sizeof(last_ack) - 1, receive_buffer);
-			rx_count++;
-		}
-		else if (receive_result < 0 && errno != EWOULDBLOCK && errno != EINTR)
-		{
-			snprintf(last_ack, sizeof(last_ack), "UDP receive error: %d", errno);
+			struct pollfd ack_poll;
+			int poll_result;
+
+			ack_poll.fd = socket_fd;
+			ack_poll.events = POLLIN;
+			ack_poll.revents = 0;
+			poll_result = poll(&ack_poll, 1, 8);
+			if (poll_result > 0 && (ack_poll.revents & POLLIN))
+			{
+				receive_result = recvfrom(socket_fd, receive_buffer,
+					sizeof(receive_buffer) - 1, 0, NULL, NULL);
+				if (receive_result > 0)
+				{
+					receive_buffer[receive_result] = '\0';
+					snprintf(last_ack, sizeof(last_ack), "%.*s",
+						(int)sizeof(last_ack) - 1, receive_buffer);
+					rx_count++;
+				}
+				else if (receive_result < 0 && errno != EINTR)
+					snprintf(last_ack, sizeof(last_ack),
+						"UDP receive error: %d", errno);
+			}
+			else if (poll_result < 0 && errno != EINTR)
+				snprintf(last_ack, sizeof(last_ack), "UDP poll error: %d", errno);
+			else if (poll_result > 0 && (ack_poll.revents & (POLLERR | POLLHUP | POLLNVAL)))
+				snprintf(last_ack, sizeof(last_ack), "UDP poll flags: 0x%04X",
+					(unsigned int)ack_poll.revents);
+			else if (tx_count > 60 && rx_count == 0 && (frame_counter % 60) == 0)
+				snprintf(last_ack, sizeof(last_ack), "No ACK: UDP poll timed out");
 		}
 
 		if ((frame_counter++ % 15) == 0)
