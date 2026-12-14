@@ -55,6 +55,8 @@ static u32					udp_last_datagram_size;
 static int					udp_last_ack_result;
 static Result				udp_last_apply_result;
 static int					udp_last_ack_errno;
+static bool v2_sequence_initialized = false;
+static u16 v2_last_sequence = 0;
 static const SocketInitConfig	sockInitConf =
 {
 	.udp_tx_buf_size = 0x2600,
@@ -97,6 +99,23 @@ static void send_input_ack(const char *message)
 		udp_input_acks_sent++;
 }
 
+static void send_packet_v2_ack(u16 sequence, u16 result)
+{
+    packet_v2_ack ack = {0};
+    ssize_t sent;
+    ack.magic_number = MAGIC_NUMBER;
+    ack.version = PADLINK_PROTOCOL_V2;
+    ack.message_type = PADLINK_V2_ACK_TYPE;
+    ack.sequence = sequence;
+    ack.result = result;
+    sent = sendto(socket_fd, &ack, sizeof(ack), 0,
+        (struct sockaddr *)&cliaddr, cliaddr_len);
+    udp_last_ack_result = (int)sent;
+    udp_last_ack_errno = sent < 0 ? errno : 0;
+    if (sent >= 0)
+        udp_input_acks_sent++;
+}
+
 static void send_switch_status_reply(void)
 {
 	bool attached = false;
@@ -134,7 +153,17 @@ static bool handle_diagnostic_command(const u8 *data, ssize_t size)
 	Result state_rc;
 	char response[128];
 
-	if (size == (ssize_t)(sizeof("PADLINK_STATUS") - 1)
+	    if (size == (ssize_t)(sizeof("PADLINK_V2_HELLO") - 1)
+        && memcmp(data, "PADLINK_V2_HELLO",
+            sizeof("PADLINK_V2_HELLO") - 1) == 0)
+    {
+        v2_sequence_initialized = false;
+        v2_last_sequence = 0;
+        send_diagnostic_reply("PADLINK_V2_READY");
+        return true;
+    }
+
+if (size == (ssize_t)(sizeof("PADLINK_STATUS") - 1)
 		&& memcmp(data, "PADLINK_STATUS", sizeof("PADLINK_STATUS") - 1) == 0)
 	{
 		send_switch_status_reply();
@@ -283,7 +312,43 @@ int main(int argc, char *argv[])
 		if (handle_diagnostic_command(receive_buffer, n))
 			continue ;
 
-		if (n == (ssize_t)(sizeof("DISCOVER_SERVER") - 1)
+		        if (n == (ssize_t)sizeof(packet_v2))
+        {
+            packet_v2 state = {0};
+            s16 sequence_delta;
+            int apply_result;
+            memcpy(&state, receive_buffer, sizeof(state));
+            udp_last_datagram_size = (u32)n;
+            if (state.magic_number != MAGIC_NUMBER
+                || state.packet_size != (u16)sizeof(packet_v2)
+                || state.version != PADLINK_PROTOCOL_V2)
+            {
+                udp_bad_packets_received++;
+                send_packet_v2_ack(state.sequence, PADLINK_V2_ERROR);
+                continue;
+            }
+            sequence_delta = (s16)(state.sequence - v2_last_sequence);
+            if (v2_sequence_initialized && sequence_delta <= 0)
+            {
+                send_packet_v2_ack(state.sequence, PADLINK_V2_STALE);
+                continue;
+            }
+            udp_input_packets_received++;
+            apply_result = (int)apply_device_state_v2((int)n, state);
+            udp_last_apply_result = (Result)apply_result;
+            if (apply_result != 0)
+            {
+                send_packet_v2_ack(state.sequence, PADLINK_V2_ERROR);
+                continue;
+            }
+            v2_last_sequence = state.sequence;
+            v2_sequence_initialized = true;
+            send_packet_v2_ack(state.sequence, PADLINK_V2_OK);
+            svcSleepThread(5 * 1000000L);
+            continue;
+        }
+
+if (n == (ssize_t)(sizeof("DISCOVER_SERVER") - 1)
 			&& memcmp(receive_buffer, "DISCOVER_SERVER", sizeof("DISCOVER_SERVER") - 1) == 0)
 		{
 			char discovery_response[128];

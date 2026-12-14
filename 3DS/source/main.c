@@ -354,6 +354,51 @@ static ssize_t send_switch_status_query(int sock, const char *server_ip)
 		0, (struct sockaddr *)&server_addr, sizeof(server_addr));
 }
 
+static bool begin_v2_session(int sock, const char *server_ip)
+{
+    struct sockaddr_in server_addr;
+    struct sockaddr_in reply_addr;
+    struct pollfd pfd;
+    socklen_t reply_len;
+    char response[128], stale[128];
+    const char hello[] = "PADLINK_V2_HELLO";
+    const char ready[] = "PADLINK_V2_READY";
+    ssize_t received;
+    int attempt, poll_result;
+
+    memset(&server_addr, 0, sizeof(server_addr));
+    server_addr.sin_family = AF_INET;
+    server_addr.sin_port = htons(PORT);
+    if (inet_pton(AF_INET, server_ip, &server_addr.sin_addr) != 1)
+        return false;
+
+    while (recvfrom(sock, stale, sizeof(stale), MSG_DONTWAIT, NULL, NULL) > 0)
+        ;
+
+    pfd.fd = sock;
+    pfd.events = POLLIN;
+    for (attempt = 0; attempt < 3; attempt++)
+    {
+        if (sendto(sock, hello, sizeof(hello) - 1, 0,
+            (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0)
+            continue;
+        pfd.revents = 0;
+        poll_result = poll(&pfd, 1, 400);
+        if (poll_result <= 0 || !(pfd.revents & POLLIN))
+            continue;
+        memset(&reply_addr, 0, sizeof(reply_addr));
+        reply_len = sizeof(reply_addr);
+        received = recvfrom(sock, response, sizeof(response), 0,
+            (struct sockaddr *)&reply_addr, &reply_len);
+        if (received == (ssize_t)(sizeof(ready) - 1)
+            && memcmp(response, ready, sizeof(ready) - 1) == 0
+            && reply_addr.sin_addr.s_addr == server_addr.sin_addr.s_addr
+            && reply_addr.sin_port == server_addr.sin_port)
+            return true;
+    }
+    return false;
+}
+
 int main(void)
 {
 	char		*server_ip = NULL;
@@ -369,6 +414,8 @@ int main(void)
 	char		receive_buffer[128];
 	bool		status_probe_ok = false;
 	bool		discovery_ok = false;
+	bool		v2_session_ready = false;
+	u16		v2_sequence = 0;
 
 	padlink_settings_defaults(&settings);
 	socket_fd = -1;
@@ -483,6 +530,9 @@ int main(void)
 		rx_count++;
 		snprintf(last_ack, sizeof(last_ack), "Initial status received");
 	}
+	v2_session_ready = begin_v2_session(socket_fd, server_ip);
+	if (v2_session_ready)
+		snprintf(last_ack, sizeof(last_ack), "Protocol V2 active");
 
 	clear_app_screens(&settings);
 	// draw_app_string(&settings, 10, 10, "Connecting to %s on port %d...", settings.IPString, settings.port);
@@ -506,6 +556,7 @@ int main(void)
 		circlePosition	circlePad;
 		payload			packet_payload_input;
 		packet			packet_input;
+		packet_v2		packet_input_v2;
 
 		hidScanInput();
 		keys = hidKeysHeld();
@@ -516,20 +567,29 @@ int main(void)
 			keys, circlePad, touch,
 			(keys & KEY_TOUCH) != 0, &settings);
 
-		packet_input.magic_number = MAGIC_NUMBER;
-		packet_input.packet_size = sizeof(packet);
-		packet_input.packet_type = HAS_BUTTONS | HAS_LEFT_ANALOG | HAS_RIGHT_ANALOG;
-		packet_input.payload = packet_payload_input;
-
-		send_result = send_input(socket_fd, server_ip, packet_input);
-		if (send_result == (ssize_t)sizeof(packet_input))
+		if (v2_session_ready)
 		{
-			tx_count++;
+			memset(&packet_input_v2, 0, sizeof(packet_input_v2));
+			packet_input_v2.magic_number = MAGIC_NUMBER;
+			packet_input_v2.packet_size = sizeof(packet_v2);
+			packet_input_v2.version = PADLINK_PROTOCOL_V2;
+			packet_input_v2.packet_type = HAS_BUTTONS | HAS_LEFT_ANALOG | HAS_RIGHT_ANALOG;
+			packet_input_v2.sequence = v2_sequence++;
+			packet_input_v2.payload = packet_payload_input;
+			send_result = send_input_v2(socket_fd, server_ip, packet_input_v2);
 		}
 		else
 		{
-			snprintf(last_ack, sizeof(last_ack), "UDP send error: %d", errno);
+			packet_input.magic_number = MAGIC_NUMBER;
+			packet_input.packet_size = sizeof(packet);
+			packet_input.packet_type = HAS_BUTTONS | HAS_LEFT_ANALOG | HAS_RIGHT_ANALOG;
+			packet_input.payload = packet_payload_input;
+			send_result = send_input(socket_fd, server_ip, packet_input);
 		}
+		if (send_result == (ssize_t)(v2_session_ready ? sizeof(packet_v2) : sizeof(packet)))
+			tx_count++;
+		else
+			snprintf(last_ack, sizeof(last_ack), "UDP send error: %d", errno);
 
 		/* Send an occasional Switch-side counter request without blocking input. */
 		if (frame_counter > 0 && (frame_counter % 60) == 0)
@@ -547,18 +607,36 @@ int main(void)
 			sizeof(receive_buffer) - 1, MSG_DONTWAIT, NULL, NULL);
 		if (receive_result > 0)
 		{
-			receive_buffer[receive_result] = '\0';
-			rx_count++;
-			if (strncmp(receive_buffer, "PADLINK_STATUS",
-				sizeof("PADLINK_STATUS") - 1) == 0)
+			if (v2_session_ready && receive_result == (ssize_t)sizeof(packet_v2_ack))
 			{
-				snprintf(switch_status, sizeof(switch_status), "%.*s",
-					(int)sizeof(switch_status) - 1, receive_buffer);
-				status_probe_ok = true;
+				packet_v2_ack ack;
+				memcpy(&ack, receive_buffer, sizeof(ack));
+				if (ack.magic_number == MAGIC_NUMBER
+					&& ack.version == PADLINK_PROTOCOL_V2
+					&& ack.message_type == PADLINK_V2_ACK_TYPE)
+				{
+					rx_count++;
+					snprintf(last_ack, sizeof(last_ack), "V2 ACK %u result=%u",
+						(unsigned int)ack.sequence, (unsigned int)ack.result);
+				}
+				else
+					snprintf(last_ack, sizeof(last_ack), "Invalid V2 ACK");
 			}
 			else
-				snprintf(last_ack, sizeof(last_ack), "%.*s",
-					(int)sizeof(last_ack) - 1, receive_buffer);
+			{
+				receive_buffer[receive_result] = '\0';
+				rx_count++;
+				if (strncmp(receive_buffer, "PADLINK_STATUS",
+					sizeof("PADLINK_STATUS") - 1) == 0)
+				{
+					snprintf(switch_status, sizeof(switch_status), "%.*s",
+						(int)sizeof(switch_status) - 1, receive_buffer);
+					status_probe_ok = true;
+				}
+				else
+					snprintf(last_ack, sizeof(last_ack), "%.*s",
+						(int)sizeof(last_ack) - 1, receive_buffer);
+			}
 		}
 		else if (receive_result < 0 && errno != EWOULDBLOCK
 			&& errno != EAGAIN && errno != EINTR)

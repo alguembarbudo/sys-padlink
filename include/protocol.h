@@ -7,6 +7,12 @@
 
 # define PORT			6000
 # define MAGIC_NUMBER	0x3276
+#define PADLINK_PROTOCOL_V2 2
+#define PADLINK_V2_ACK_TYPE 0xA1
+#define PADLINK_V2_OK 0
+#define PADLINK_V2_STALE 1
+#define PADLINK_V2_ERROR 2
+
 
 //----------------------------------------------------------------------------//
 //                      includes                     //
@@ -61,6 +67,9 @@ enum e_packet_type
 
 typedef struct payload	payload;
 typedef struct packet	packet;
+typedef struct packet_v2 packet_v2;
+typedef struct packet_v2_ack packet_v2_ack;
+
 
 //----------------------------------------------------------------------------//
 //                      structs                      //
@@ -82,6 +91,25 @@ struct __attribute__((__packed__)) packet
 	u8		packet_type;
 	payload	payload;
 };
+struct __attribute__((__packed__)) packet_v2
+{
+    u16 magic_number;
+    u16 packet_size;
+    u8 version;
+    u8 packet_type;
+    u16 sequence;
+    payload payload;
+};
+
+struct __attribute__((__packed__)) packet_v2_ack
+{
+    u16 magic_number;
+    u8 version;
+    u8 message_type;
+    u16 sequence;
+    u16 result;
+};
+
 
 //----------------------------------------------------------------------------//
 //                     functions                     //
@@ -90,5 +118,6 @@ struct __attribute__((__packed__)) packet
 Result	init_all(void);
 void	finalize(void);
 Result	apply_device_state(int packet_size, packet new_device_state);
+Result apply_device_state_v2(int packet_size, packet_v2 new_device_state);
 
 #endif

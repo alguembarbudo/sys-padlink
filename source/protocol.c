@@ -86,3 +86,19 @@ Result	apply_device_state(int packet_size, packet new_device_state)
 
 	return (rc);
 }
+
+
+Result apply_device_state_v2(int packet_size, packet_v2 new_device_state)
+{
+    packet legacy_state = {0};
+    if (new_device_state.magic_number != MAGIC_NUMBER
+        || new_device_state.packet_size != packet_size
+        || packet_size != (int)sizeof(packet_v2)
+        || new_device_state.version != PADLINK_PROTOCOL_V2)
+        return 1;
+    legacy_state.magic_number = new_device_state.magic_number;
+    legacy_state.packet_size = sizeof(packet);
+    legacy_state.packet_type = new_device_state.packet_type;
+    legacy_state.payload = new_device_state.payload;
+    return apply_device_state(sizeof(packet), legacy_state);
+}

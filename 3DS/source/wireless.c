@@ -139,3 +139,19 @@ ssize_t	send_input(int socket_fd, char *server_ip, packet packet_input)
 		sizeof(server_addr)
 	));
 }
+
+
+ssize_t send_input_v2(int socket_fd, char *server_ip, packet_v2 packet_input)
+{
+    struct sockaddr_in server_addr;
+    memset(&server_addr, 0, sizeof(server_addr));
+    server_addr.sin_family = AF_INET;
+    server_addr.sin_port = htons(PORT);
+    if (inet_pton(AF_INET, server_ip, &server_addr.sin_addr) != 1)
+    {
+        errno = EINVAL;
+        return -1;
+    }
+    return sendto(socket_fd, &packet_input, sizeof(packet_v2), 0,
+        (struct sockaddr *)&server_addr, sizeof(server_addr));
+}
