@@ -40,14 +40,22 @@ The 3DS Makefile builds `padlink.3dsx` (and `padlink.smdh` metadata).
 4. The 3DS client broadcasts a discovery request and uses the Switch's response to determine its IPv4 address.
 5. If automatic discovery does not find the Switch, create `sdmc:/3ds/padlink.ini` on the 3DS SD card. Put the Switch IPv4 address on the first line of this file. The client uses this address as a fallback.
 
-There is no on-screen pairing process or pairing screen.
+The client opens a native setup menu on the 3DS before initialising the network service. Use the D-Pad to move, A to confirm, and B to return from the button editor.
+
+### Controller menu and settings
+
+- **Start PadLink** saves the current settings and starts the network client.
+- **Profile** switches between Standard Pro, A/B Swap, and X/Y Swap presets.
+- **Button Mapping** lets you select each Pro Controller target and choose which physical 3DS button drives it. Choose NONE to disable a target. The same 3DS button may drive more than one Switch button.
+- **Touch Right Stick** enables or disables the bottom touchscreen as the Pro Controller's right analog stick.
+- Settings are saved in `sdmc:/3ds/padlink.cfg` and restored the next time the app starts. The Switch address remains separately stored in `sdmc:/3ds/padlink.ini`.
 
 ### Controls
 
 - The 3DS Circle Pad controls the Pro Controller's left analog stick.
-- The bottom touchscreen controls the Pro Controller's right analog stick. Touch near the center of the 320x240 screen (160, 120), then drag the stylus away from the center to steer. The right stick returns to neutral when the screen is released.
+- When enabled, the bottom touchscreen controls the Pro Controller's right analog stick. Touch near the center of the 320x240 screen (160, 120), then drag the stylus away from the center to steer. The right stick returns to neutral when the screen is released.
 - The touchscreen stick reaches full deflection at approximately 90 pixels from the center on either axis.
-- The 3DS A/B/X/Y buttons map to the corresponding Pro Controller face buttons; D-Pad maps to D-Pad; L/R map to ZL/ZR; START/SELECT map to +/−.
+- The default Standard Pro mapping sends A/B/X/Y to the corresponding face buttons, D-Pad to D-Pad, L/R to ZL/ZR, and START/SELECT to +/−. All mappings can be changed in the setup menu.
 
 ## Status
 
