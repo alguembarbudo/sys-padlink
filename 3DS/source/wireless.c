@@ -25,7 +25,7 @@ int	open_socket(int port)
 	return (sock);
 }
 
-char *discover_server_ip(int sock)
+char *discover_server_ip(int sock, char *server_info, size_t info_size)
 {
 	static char			server_ip[INET_ADDRSTRLEN];
 	int					poll_ret;
@@ -39,9 +39,11 @@ char *discover_server_ip(int sock)
 	struct pollfd		pfd;
 	char				message[] = "DISCOVER_SERVER";
 	static const char	response[] = "Sinal recebido!";
-	char				recv_buf[64];
+	char				recv_buf[128];
+	size_t				prefix_size = sizeof(response) - 1;
 
-	/* Keep discovery and controller input on the same bound UDP endpoint. */
+	if (server_info != NULL && info_size > 0)
+		snprintf(server_info, info_size, "DISCOVERY: NO REPLY");
 	if (sock < 0)
 		return (NULL);
 	memset(&broadcast_addr, 0, sizeof(broadcast_addr));
@@ -50,7 +52,11 @@ char *discover_server_ip(int sock)
 	broadcast_addr.sin_addr.s_addr = htonl(INADDR_BROADCAST);
 	if (sendto(sock, message, sizeof(message) - 1, 0,
 		(struct sockaddr *)&broadcast_addr, sizeof(broadcast_addr)) < 0)
+	{
+		if (server_info != NULL && info_size > 0)
+			snprintf(server_info, info_size, "DISCOVERY SEND ERR %d", errno);
 		return (NULL);
+	}
 	pfd.fd = sock;
 	pfd.events = POLLIN;
 	start_time = osGetTime();
@@ -74,7 +80,7 @@ char *discover_server_ip(int sock)
 			continue ;
 		memset(&recv_addr, 0, sizeof(recv_addr));
 		addr_len = sizeof(recv_addr);
-		n = recvfrom(sock, recv_buf, sizeof(recv_buf), 0,
+		n = recvfrom(sock, recv_buf, sizeof(recv_buf) - 1, 0,
 			(struct sockaddr *)&recv_addr, &addr_len);
 		if (n < 0)
 		{
@@ -82,13 +88,24 @@ char *discover_server_ip(int sock)
 				continue ;
 			break ;
 		}
-		if (n != (ssize_t)(sizeof(response) - 1)
-			|| memcmp(recv_buf, response, sizeof(response) - 1) != 0)
+		recv_buf[n] = '\0';
+		if (n < (ssize_t)prefix_size
+			|| memcmp(recv_buf, response, prefix_size) != 0)
 			continue ;
+		if (server_info != NULL && info_size > 0)
+		{
+			if (n > (ssize_t)prefix_size)
+				snprintf(server_info, info_size, "%s", recv_buf + prefix_size);
+			else
+				snprintf(server_info, info_size, "LEGACY SWITCH REPLY");
+		}
 		if (inet_ntop(AF_INET, &recv_addr.sin_addr, server_ip, sizeof(server_ip)) != NULL)
 			return (server_ip);
 		break ;
 	}
+	if (server_info != NULL && info_size > 0
+		&& strcmp(server_info, "DISCOVERY: NO REPLY") == 0)
+		snprintf(server_info, info_size, "DISCOVERY TIMEOUT");
 	return (NULL);
 }
 
