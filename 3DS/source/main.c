@@ -35,10 +35,9 @@ static void clear_app_screens(const padlink_settings_t *settings)
 
 	for (i = 0; i < 2; i++)
 	{
-		u16 width = 0;
 		u16 height = 0;
 
-		gfxGetFramebuffer(screens[i], GFX_LEFT, &width, &height);
+		gfxGetFramebuffer(screens[i], GFX_LEFT, NULL, &height);
 		clearScreenOn(screens[i]);
 		drawBoxScreen(screens[i], 0, 0, height, 240,
 			palette->background.r, palette->background.g, palette->background.b);
@@ -392,6 +391,7 @@ int main(void)
 					snprintf(last_ack, sizeof(last_ack), "%.*s",
 						(int)sizeof(last_ack) - 1, receive_buffer);
 					rx_count++;
+					status_probe_ok = true;
 				}
 				else if (receive_result < 0 && errno != EINTR)
 					snprintf(last_ack, sizeof(last_ack),
