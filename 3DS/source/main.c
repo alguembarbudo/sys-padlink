@@ -112,6 +112,53 @@ static char *readSettings(void)
 	return NULL;
 }
 
+static bool probe_switch_status(int sock, const char *server_ip,
+	char *response, size_t response_size)
+{
+	struct sockaddr_in server_addr;
+	struct pollfd status_poll;
+	ssize_t sent;
+	ssize_t received;
+
+	memset(&server_addr, 0, sizeof(server_addr));
+	server_addr.sin_family = AF_INET;
+	server_addr.sin_port = htons(PORT);
+	if (inet_pton(AF_INET, server_ip, &server_addr.sin_addr) != 1)
+	{
+		snprintf(response, response_size, "STATUS: INVALID SWITCH IP");
+		return false;
+	}
+	sent = sendto(sock, "PADLINK_STATUS", sizeof("PADLINK_STATUS") - 1,
+		0, (struct sockaddr *)&server_addr, sizeof(server_addr));
+	if (sent != (ssize_t)(sizeof("PADLINK_STATUS") - 1))
+	{
+		snprintf(response, response_size, "STATUS: SEND ERROR %d", errno);
+		return false;
+	}
+	status_poll.fd = sock;
+	status_poll.events = POLLIN;
+	status_poll.revents = 0;
+	if (poll(&status_poll, 1, 600) <= 0
+		|| !(status_poll.revents & POLLIN))
+	{
+		snprintf(response, response_size, "STATUS: NO SWITCH REPLY");
+		return false;
+	}
+	received = recvfrom(sock, response, response_size - 1, 0, NULL, NULL);
+	if (received <= 0)
+	{
+		snprintf(response, response_size, "STATUS: RECEIVE ERROR %d", errno);
+		return false;
+	}
+	response[received] = '\0';
+	if (strncmp(response, "PADLINK_STATUS", sizeof("PADLINK_STATUS") - 1) != 0)
+	{
+		snprintf(response, response_size, "STATUS: UNEXPECTED REPLY");
+		return false;
+	}
+	return true;
+}
+
 int main(void)
 {
 	char		*server_ip = NULL;
@@ -124,6 +171,7 @@ int main(void)
 	u32		rx_count = 0;
 	char		last_ack[96] = "Waiting for Switch";
 	char		receive_buffer[128];
+	bool		status_probe_ok = false;
 
 	padlink_settings_defaults(&settings);
 	socket_fd = -1;
@@ -214,6 +262,9 @@ int main(void)
 	server_ip = discover_server_ip(socket_fd);
 	if (server_ip == NULL)
 		server_ip = readSettings();
+
+	status_probe_ok = probe_switch_status(socket_fd, server_ip,
+		last_ack, sizeof(last_ack));
 	if (server_ip == NULL)
 	{
 		clear_app_screens(&settings);
@@ -327,11 +378,13 @@ int main(void)
 			draw_app_string(&settings, 8, 92, "RIGHT STICK: %d %d",
 				packet_payload_input.analog_right_x,
 				packet_payload_input.analog_right_y);
-			draw_app_string(&settings, 8, 108, "%s", last_ack);
-			draw_app_string(&settings, 8, 128, "TOUCH RIGHT STICK: %s",
+			draw_app_string(&settings, 8, 108, "SWITCH UDP: %s",
+				status_probe_ok ? "REPLY OK" : "NO REPLY");
+			draw_app_string(&settings, 8, 124, "LAST: %s", last_ack);
+			draw_app_string(&settings, 8, 144, "TOUCH RIGHT STICK: %s",
 				settings.touchscreen_right_stick ? "ON" : "OFF");
-			draw_app_string(&settings, 8, 144, "Touch center, drag to aim.");
-			draw_app_string(&settings, 8, 164, "START + SELECT: exit");
+			draw_app_string(&settings, 8, 160, "Touch center, drag to aim.");
+			draw_app_string(&settings, 8, 180, "START + SELECT: exit");
 			gfxFlushBuffers();
 			gfxSwapBuffers();
 		}
