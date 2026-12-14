@@ -6,17 +6,21 @@ Result	init_all(void)
 	Result	rc_buffer = 0;
 	Result	rc_device = 0;
 	Result	rc_bind = 0;
+	int socket_errno = 0;
+
+	print_to_file(arq, "init_all: begin, workmem=%p size=%lu\\n",
+		workmem, (unsigned long)workmem_size);
 
 	controller_state.battery_level = 4;
 	rc_buffer = hiddbgAttachHdlsWorkBuffer(&session_id, workmem, workmem_size);
-	if (R_SUCCEEDED(rc_buffer))
-		rc_device = hiddbgAttachHdlsVirtualDevice(&controller_handle, &controller_device);
-		// Aqui vai mudar
-		// Ao invés de criar um controle virtual ao iniciar o symodule, ele vai criar apenas quando receber
-		// os dados do 3ds e deletar quando o 3ds parar de mandar os dados
-	else
+	print_to_file(arq, "hiddbgAttachHdlsWorkBuffer: 0x%08X\\n",
+		(unsigned int)rc_buffer);
+	if (R_FAILED(rc_buffer))
 		return (1);
 
+	rc_device = hiddbgAttachHdlsVirtualDevice(&controller_handle, &controller_device);
+	print_to_file(arq, "hiddbgAttachHdlsVirtualDevice: 0x%08X\\n",
+		(unsigned int)rc_device);
 	if (R_FAILED(rc_device))
 	{
 		hiddbgReleaseHdlsWorkBuffer(session_id);
@@ -27,20 +31,37 @@ Result	init_all(void)
 	servaddr.sin_addr.s_addr = INADDR_ANY;
 	servaddr.sin_port = htons(PORT);
 
-	if ((socket_fd = socket(AF_INET, SOCK_DGRAM, 0)) != -1)
+	socket_fd = socket(AF_INET, SOCK_DGRAM, 0);
+	if (socket_fd == -1)
+	{
+		socket_errno = errno;
+		print_to_file(arq, "socket(AF_INET, SOCK_DGRAM): failed errno=%d\\n",
+			socket_errno);
+	}
+	else
+	{
+		print_to_file(arq, "socket: fd=%d\\n", socket_fd);
 		rc_bind = bind(socket_fd, (struct sockaddr *)&servaddr, sizeof(servaddr));
+		if (rc_bind != 0)
+			socket_errno = errno;
+		print_to_file(arq, "bind UDP %u: rc=%d errno=%d\\n",
+			(unsigned int)PORT, rc_bind, socket_errno);
+	}
 
 	if (socket_fd == -1 || rc_bind != 0)
 	{
 		if (socket_fd != -1)
+		{
 			close(socket_fd);
-
+			socket_fd = -1;
+		}
 		hiddbgDetachHdlsVirtualDevice(controller_handle);
 		hiddbgReleaseHdlsWorkBuffer(session_id);
-
 		return (1);
 	}
 
+	print_to_file(arq, "init_all: SUCCESS, UDP port %u bound\\n",
+		(unsigned int)PORT);
 	return (0);
 }
 
