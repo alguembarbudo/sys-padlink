@@ -590,31 +590,55 @@ int main(void)
 		goto exit;
 	}
 
-	server_ip = discover_server_ip(socket_fd, switch_status,
-		sizeof(switch_status));
-	discovery_ok = server_ip != NULL;
-	if (server_ip == NULL)
-		server_ip = readSettings();
-
-	if (server_ip == NULL)
+	/*
+	 * Prefer the configured unicast address. Some 3DS SOC versions reject
+	 * limited UDP broadcast with EACCES (errno 13), while unicast can still
+	 * work. Do not let a failed broadcast block a direct-IP connection.
+	 */
+	server_ip = readSettings();
+	if (server_ip != NULL)
 	{
-		clear_app_screens(&settings);
-		draw_app_string(&settings, 10, 10, "No valid Switch IPv4 address.");
-		draw_app_string(&settings, 10, 20, "Check sdmc:/3ds/padlink.ini.");
-		draw_app_string(&settings, 10, 30, "Use one IPv4 address, e.g. 192.168.0.8.");
-		gfxFlushBuffers();
-		gfxSwapBuffers();
-		svcSleepThread(3000000000LL);
-		goto exit;
+		snprintf(switch_status, sizeof(switch_status), "STATIC IP: %.18s",
+			server_ip);
+		status_probe_ok = probe_switch_status(socket_fd, server_ip,
+			last_ack, sizeof(last_ack));
+		if (status_probe_ok)
+		{
+			snprintf(switch_status, sizeof(switch_status), "%s", last_ack);
+			rx_count++;
+			snprintf(last_ack, sizeof(last_ack), "Initial status received");
+		}
+		else
+			snprintf(switch_status, sizeof(switch_status), "%s", last_ack);
 	}
-
-	status_probe_ok = probe_switch_status(socket_fd, server_ip,
-		last_ack, sizeof(last_ack));
-	if (status_probe_ok)
+	else
 	{
-		snprintf(switch_status, sizeof(switch_status), "%s", last_ack);
-		rx_count++;
-		snprintf(last_ack, sizeof(last_ack), "Initial status received");
+		server_ip = discover_server_ip(socket_fd, switch_status,
+			sizeof(switch_status));
+		discovery_ok = server_ip != NULL;
+
+		if (server_ip == NULL)
+		{
+			clear_app_screens(&settings);
+			draw_app_string(&settings, 10, 10, "No Switch found on network.");
+			draw_app_string(&settings, 10, 20, "Set its IPv4 in sdmc:/3ds/padlink.ini.");
+			draw_app_string(&settings, 10, 30, "Example: 192.168.0.8");
+			gfxFlushBuffers();
+			gfxSwapBuffers();
+			svcSleepThread(3000000000LL);
+			goto exit;
+		}
+
+		status_probe_ok = probe_switch_status(socket_fd, server_ip,
+			last_ack, sizeof(last_ack));
+		if (status_probe_ok)
+		{
+			snprintf(switch_status, sizeof(switch_status), "%s", last_ack);
+			rx_count++;
+			snprintf(last_ack, sizeof(last_ack), "Initial status received");
+		}
+		else
+			snprintf(switch_status, sizeof(switch_status), "%s", last_ack);
 	}
 	v2_session_ready = begin_v2_session(socket_fd, server_ip);
 	if (v2_session_ready)
