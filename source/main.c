@@ -93,7 +93,7 @@ static void send_diagnostic_reply(const char *message)
 	sent = sendto(socket_fd, message, strlen(message), 0,
 		(struct sockaddr *)&cliaddr, cliaddr_len);
 	send_errno = sent < 0 ? errno : 0;
-	print_to_file(arq, "send diagnostic reply: bytes=%ld errno=%d\\n",
+	print_to_file(arq, "send diagnostic reply: bytes=%ld errno=%d\n",
 		(long)sent, send_errno);
 }
 
@@ -107,7 +107,7 @@ static void send_input_ack(const char *message)
 		(struct sockaddr *)&cliaddr, cliaddr_len);
 	udp_last_ack_result = (int)result;
 	udp_last_ack_errno = result < 0 ? errno : 0;
-	print_to_file(arq, "send legacy ACK: bytes=%ld errno=%d\\n",
+	print_to_file(arq, "send legacy ACK: bytes=%ld errno=%d\n",
 		(long)result, udp_last_ack_errno);
 	if (result >= 0)
 		udp_input_acks_sent++;
@@ -126,7 +126,7 @@ static void send_packet_v2_ack(u16 sequence, u16 result)
         (struct sockaddr *)&cliaddr, cliaddr_len);
     udp_last_ack_result = (int)sent;
     udp_last_ack_errno = sent < 0 ? errno : 0;
-    print_to_file(arq, "send V2 ACK seq=%u: bytes=%ld errno=%d\\n",
+    print_to_file(arq, "send V2 ACK seq=%u: bytes=%ld errno=%d\n",
         (unsigned int)sequence, (long)sent, udp_last_ack_errno);
     if (sent >= 0)
         udp_input_acks_sent++;
@@ -306,12 +306,12 @@ int main(int argc, char *argv[])
 	arq = fopen("sdmc:/sys-padlink-debug.log", "w");
 	if (arq != NULL)
 	{
-		fprintf(arq, "Sys-PadLink startup diagnostics\\n");
-		fprintf(arq, "hiddbgInitialize=0x%08X\\n", (unsigned int)hiddbg_init_result);
-		fprintf(arq, "socketInitialize=0x%08X\\n", (unsigned int)socket_init_result);
-		fprintf(arq, "fsInitialize=0x%08X sdmcMount=0x%08X\\n",
+		fprintf(arq, "Sys-PadLink startup diagnostics\n");
+		fprintf(arq, "hiddbgInitialize=0x%08X\n", (unsigned int)hiddbg_init_result);
+		fprintf(arq, "socketInitialize=0x%08X\n", (unsigned int)socket_init_result);
+		fprintf(arq, "fsInitialize=0x%08X sdmcMount=0x%08X\n",
 			(unsigned int)debug_fs_init_result, (unsigned int)debug_sd_mount_result);
-		fprintf(arq, "init_flag=%u workmem=%s\\n",
+		fprintf(arq, "init_flag=%u workmem=%s\n",
 			(unsigned int)init_flag, workmem != NULL ? "allocated" : "NULL");
 		fflush(arq);
 	}
@@ -322,7 +322,7 @@ int main(int argc, char *argv[])
 #ifdef DEBUG
 		if (arq != NULL)
 		{
-			fprintf(arq, "ABORT: init_flag is zero; hiddbg init or workmem allocation failed.\\n");
+			fprintf(arq, "ABORT: init_flag is zero; hiddbg init or workmem allocation failed.\n");
 			fclose(arq);
 			arq = NULL;
 		}
@@ -336,7 +336,7 @@ int main(int argc, char *argv[])
 #ifdef DEBUG
 		if (arq != NULL)
 		{
-			fprintf(arq, "ABORT: init_all failed, result=%d\\n", init_result);
+			fprintf(arq, "ABORT: init_all failed, result=%d\n", init_result);
 			fclose(arq);
 			arq = NULL;
 		}
@@ -347,7 +347,7 @@ int main(int argc, char *argv[])
 #ifdef DEBUG
 	if (arq != NULL)
 	{
-		fprintf(arq, "READY: UDP socket bound to port %u, fd=%d\\n",
+		fprintf(arq, "READY: UDP socket bound to port %u, fd=%d\n",
 			(unsigned int)PORT, socket_fd);
 		fflush(arq);
 	}
@@ -368,7 +368,7 @@ int main(int argc, char *argv[])
 #ifdef DEBUG
 			if (arq != NULL)
 			{
-				fprintf(arq, "recvfrom failed errno=%d\\n", errno);
+				fprintf(arq, "recvfrom failed errno=%d\n", errno);
 				fflush(arq);
 			}
 #endif
@@ -384,7 +384,7 @@ int main(int argc, char *argv[])
 		{
 			char peer_ip[INET_ADDRSTRLEN] = "unknown";
 			inet_ntop(AF_INET, &cliaddr.sin_addr, peer_ip, sizeof(peer_ip));
-			fprintf(arq, "RX #%lu size=%ld from=%s:%u\\n",
+			fprintf(arq, "RX #%lu size=%ld from=%s:%u\n",
 				(unsigned long)udp_datagrams_received, (long)n, peer_ip,
 				(unsigned int)ntohs(cliaddr.sin_port));
 			fflush(arq);
@@ -459,7 +459,7 @@ int main(int argc, char *argv[])
 				(struct sockaddr *)&cliaddr, cliaddr_len);
 			udp_last_discovery_send = (int)sent;
 			udp_last_discovery_errno = sent < 0 ? errno : 0;
-			print_to_file(arq, "discovery response: bytes=%ld errno=%d peer_port=%u\\n",
+			print_to_file(arq, "discovery response: bytes=%ld errno=%d peer_port=%u\n",
 				(long)sent, udp_last_discovery_errno,
 				(unsigned int)ntohs(cliaddr.sin_port));
 			/* A second reply tests Switch-to-3DS delivery independently of input. */
@@ -546,7 +546,7 @@ int main(int argc, char *argv[])
 #ifdef DEBUG
 	if (arq != NULL)
 	{
-		fprintf(arq, "Sys-PadLink main loop exited.\\n");
+		fprintf(arq, "Sys-PadLink main loop exited.\n");
 		fclose(arq);
 		arq = NULL;
 	}
