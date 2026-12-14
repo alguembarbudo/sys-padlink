@@ -38,9 +38,8 @@ static void clear_app_screens(const padlink_settings_t *settings)
 		u16 height = 0;
 
 		gfxGetFramebuffer(screens[i], GFX_LEFT, NULL, &height);
-		clearScreenOn(screens[i]);
-		drawBoxScreen(screens[i], 0, 0, height, 240,
-			palette->background.r, palette->background.g, palette->background.b);
+		clearScreenColorOn(screens[i], palette->background.r,
+			palette->background.g, palette->background.b);
 		if (!app_screen_selected(settings, screens[i]) && !settings->blackout_unused)
 		{
 			drawBoxScreen(screens[i], 7, 7, height - 14, 226,
@@ -242,8 +241,9 @@ int main(void)
 	gfxInitDefault();
 	/* Keep both LCD framebuffers in the 3-byte BGR8 format expected by drawing.c. */
 
-	gfxSetDoubleBuffering(GFX_TOP, false);
-	gfxSetDoubleBuffering(GFX_BOTTOM, false);
+	/* Render into hidden framebuffers; present complete frames at VBlank. */
+	gfxSetDoubleBuffering(GFX_TOP, true);
+	gfxSetDoubleBuffering(GFX_BOTTOM, true);
 
 	clear_app_screens(&settings);
 	draw_app_string(&settings, 10, 10, "Initialising FS...");
@@ -400,38 +400,26 @@ int main(void)
 		}
 
 		/*
-		 * Probe the UDP receive queue directly. This bypasses poll() so the
-		 * ACK path can be tested independently of SOCU poll event translation.
+		 * One nonblocking receive per frame is sufficient: the emulator may
+		 * run slower than native VBlank, while UDP queues preserve arriving
+		 * datagrams. Avoid repeated SOC IPC calls and sleeps in one frame.
 		 */
+		receive_result = recvfrom(socket_fd, receive_buffer,
+			sizeof(receive_buffer) - 1, MSG_DONTWAIT, NULL, NULL);
+		if (receive_result > 0)
 		{
-			int attempt;
-			receive_result = -1;
-			for (attempt = 0; attempt < 8; attempt++)
-			{
-				receive_result = recvfrom(socket_fd, receive_buffer,
-					sizeof(receive_buffer) - 1, MSG_DONTWAIT, NULL, NULL);
-				if (receive_result > 0)
-				{
-					receive_buffer[receive_result] = '\0';
-					snprintf(last_ack, sizeof(last_ack), "%.*s",
-						(int)sizeof(last_ack) - 1, receive_buffer);
-					rx_count++;
-					status_probe_ok = true;
-					break ;
-				}
-				if (receive_result < 0 && errno != EWOULDBLOCK
-					&& errno != EAGAIN && errno != EINTR)
-				{
-					snprintf(last_ack, sizeof(last_ack),
-						"UDP receive error: %d", errno);
-					break ;
-				}
-				svcSleepThread(1000000LL);
-			}
-			if (receive_result <= 0 && tx_count > 60 && rx_count == 0
-				&& (frame_counter % 60) == 0)
-				snprintf(last_ack, sizeof(last_ack), "No ACK: recvfrom timed out");
+			receive_buffer[receive_result] = '\0';
+			snprintf(last_ack, sizeof(last_ack), "%.*s",
+				(int)sizeof(last_ack) - 1, receive_buffer);
+			rx_count++;
+			status_probe_ok = true;
 		}
+		else if (receive_result < 0 && errno != EWOULDBLOCK
+			&& errno != EAGAIN && errno != EINTR)
+			snprintf(last_ack, sizeof(last_ack), "UDP receive error: %d", errno);
+		else if (receive_result <= 0 && tx_count > 60 && rx_count == 0
+			&& (frame_counter % 60) == 0)
+			snprintf(last_ack, sizeof(last_ack), "No ACK: recvfrom timed out");
 
 		if ((frame_counter++ % 15) == 0)
 		{
