@@ -3,6 +3,7 @@
 #include <string.h>
 #include <malloc.h>
 #include <errno.h>
+#include <ctype.h>
 
 #include <3ds.h>
 #include "drawing.h"
@@ -10,27 +11,47 @@
 #include "protocol.h"
 
 // Read and validate the server IPv4 address from the SD card.
+// Accept a UTF-8 BOM and surrounding whitespace so files saved by common
+// Windows editors do not silently break the static-IP fallback.
 static char *readSettings(void)
 {
 	FILE		*file;
 	static char	server_ip[INET_ADDRSTRLEN];
-	char		*newline;
+	char		line[64];
+	char		*start;
+	char		*end;
+	size_t		length;
 
 	file = fopen("sdmc:/3ds/padlink.ini", "r");
 	if (file == NULL)
 		return NULL;
-	if (fgets(server_ip, sizeof(server_ip), file) == NULL)
+	while (fgets(line, sizeof(line), file) != NULL)
 	{
-		fclose(file);
-		return NULL;
+		start = line;
+		if ((unsigned char)start[0] == 0xEF
+			&& (unsigned char)start[1] == 0xBB
+			&& (unsigned char)start[2] == 0xBF)
+			start += 3;
+		while (*start != '\0' && isspace((unsigned char)*start))
+			start++;
+		end = start + strlen(start);
+		while (end > start && isspace((unsigned char)end[-1]))
+			*--end = '\0';
+		if (*start == '\0' || *start == '#' || *start == ';')
+			continue ;
+		length = (size_t)(end - start);
+		if (length >= sizeof(server_ip))
+			break ;
+		memcpy(server_ip, start, length + 1);
+		if (inet_pton(AF_INET, server_ip, &(struct in_addr){0}) == 1)
+		{
+			fclose(file);
+			return server_ip;
+		}
+		break ;
 	}
 	fclose(file);
-	newline = strpbrk(server_ip, "\r\n");
-	if (newline != NULL)
-		*newline = '\0';
-	if (inet_pton(AF_INET, server_ip, &(struct in_addr){0}) != 1)
-		return NULL;
-	return server_ip;
+	return NULL;
 }
 
 int main(void)
@@ -112,8 +133,9 @@ int main(void)
 	if (server_ip == NULL)
 	{
 		clearScreen();
-		drawString(10, 10, "Server not found.");
-		drawString(10, 20, "Set an IPv4 address in sdmc:/3ds/padlink.ini.");
+		drawString(10, 10, "No valid Switch IPv4 address.");
+		drawString(10, 20, "Check sdmc:/3ds/padlink.ini.");
+		drawString(10, 30, "Use one IPv4 address, e.g. 192.168.0.8.");
 		gfxFlushBuffers();
 		gfxSwapBuffers();
 		svcSleepThread(3000000000LL);
