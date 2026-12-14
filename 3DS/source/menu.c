@@ -76,12 +76,9 @@ static void fill_theme_screen(const padlink_settings_t *settings,
 	gfxScreen_t screen)
 {
 	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
-	u16 height = 0;
 
-	gfxGetFramebuffer(screen, GFX_LEFT, NULL, &height);
-	clearScreenOn(screen);
-	drawBoxScreen(screen, 0, 0, height, 240,
-		palette->background.r, palette->background.g, palette->background.b);
+	clearScreenColorOn(screen, palette->background.r,
+		palette->background.g, palette->background.b);
 }
 
 static bool screen_is_selected(const padlink_settings_t *settings,
