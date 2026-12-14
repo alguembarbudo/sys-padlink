@@ -138,11 +138,31 @@ static void draw_pixel_to_framebuffer(u8 *fb, u16 fb_width, u16 fb_height,
 
 void clearScreenOn(gfxScreen_t screen)
 {
+	clearScreenColorOn(screen, 0, 0, 0);
+}
+
+void clearScreenColorOn(gfxScreen_t screen, u8 r, u8 g, u8 b)
+{
 	u16 width = 0;
 	u16 height = 0;
 	u8 *fb = get_screen_framebuffer(screen, &width, &height);
+	size_t pixels;
+	size_t i;
 
-	clear_framebuffer(fb, width, height);
+	if (fb == NULL || width == 0 || height == 0)
+		return ;
+	if (r == 0 && g == 0 && b == 0)
+	{
+		clear_framebuffer(fb, width, height);
+		return ;
+	}
+	pixels = (size_t)width * height;
+	for (i = 0; i < pixels; i++)
+	{
+		fb[i * 3] = b;
+		fb[i * 3 + 1] = g;
+		fb[i * 3 + 2] = r;
+	}
 }
 
 void clearScreen(void)
@@ -162,17 +182,49 @@ void drawPixelRGBScreen(gfxScreen_t screen, int x, int y, u8 r, u8 g, u8 b)
 void drawBoxScreen(gfxScreen_t screen, int x, int y, int box_width,
 	int box_height, u8 r, u8 g, u8 b)
 {
-	u16 width = 0;
-	u16 height = 0;
-	u8 *fb = get_screen_framebuffer(screen, &width, &height);
+	u16 fb_width = 0;
+	u16 fb_height = 0;
+	u8 *fb = get_screen_framebuffer(screen, &fb_width, &fb_height);
+	int x_start = x;
+	int y_start = y;
+	int x_end;
+	int y_end;
 	int px;
 	int py;
 
-	if (fb == NULL)
+	if (fb == NULL || box_width <= 0 || box_height <= 0)
 		return ;
-	for (px = x; px < x + box_width; px++)
-		for (py = y; py < y + box_height; py++)
-			draw_pixel_to_framebuffer(fb, width, height, px, py, r, g, b);
+	x_end = x + box_width;
+	y_end = y + box_height;
+	if (x_start < 0)
+		x_start = 0;
+	if (y_start < 0)
+		y_start = 0;
+	if (x_end > fb_height)
+		x_end = fb_height;
+	if (y_end > fb_width)
+		y_end = fb_width;
+	if (x_start >= x_end || y_start >= y_end)
+		return ;
+
+	/*
+	 * Logical rows run backwards inside each physical framebuffer column.
+	 * Fill each column as one contiguous BGR8 run instead of calling the
+	 * bounds-checking pixel routine for every pixel.
+	 */
+	for (px = x_start; px < x_end; px++)
+	{
+		u32 offset = ((u32)px * fb_width + (fb_width - (u32)y_end)) * 3;
+		u8 *pixel = fb + offset;
+
+		for (py = y_end; py > y_start; py--)
+		{
+			pixel[0] = b;
+			pixel[1] = g;
+			pixel[2] = r;
+			pixel += 3;
+		}
+	}
 }
 
 static void draw_string_to_framebuffer(u8 *fb, u16 width, u16 height,
