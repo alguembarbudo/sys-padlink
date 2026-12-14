@@ -7,33 +7,32 @@ struct sockaddr_in	server_addr;
 
 int	open_socket(int port)
 {
-	int		sock;
-	int broadcast_enabled = 1;
+	int			sock;
 	struct sockaddr_in	local_addr;
 
 	sock = socket(AF_INET, SOCK_DGRAM, 0);
 	if (sock < 0)
 		return (-1);
-	
-    if (setsockopt(sock, SOL_SOCKET, SO_BROADCAST,
-        &broadcast_enabled, sizeof(broadcast_enabled)) < 0)
-    {
-        int saved_errno = errno;
-        close(sock);
-        errno = saved_errno;
-        return (-1);
-    }memset(&local_addr, 0, sizeof(local_addr));
+
+	/*
+	 * On Nintendo 3DS, libctru defines SO_BROADCAST as 0 and documents
+	 * it as unrequired for compatibility. Do not pass this placeholder
+	 * option to setsockopt(): SOC may reject it with EINVAL.
+	 * UDP broadcast does not require this option on the 3DS.
+	 */
+	memset(&local_addr, 0, sizeof(local_addr));
 	local_addr.sin_family = AF_INET;
 	local_addr.sin_port = htons(port);
 	local_addr.sin_addr.s_addr = htonl(INADDR_ANY);
 	if (bind(sock, (struct sockaddr *)&local_addr, sizeof(local_addr)) < 0)
 	{
+		int saved_errno = errno;
 		close(sock);
+		errno = saved_errno;
 		return (-1);
 	}
 	return (sock);
 }
-
 char *discover_server_ip(int sock, char *server_info, size_t info_size)
 {
 	static char			server_ip[INET_ADDRSTRLEN];
