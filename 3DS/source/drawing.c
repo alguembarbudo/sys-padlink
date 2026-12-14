@@ -247,6 +247,173 @@ void drawBoxScreen(gfxScreen_t screen, int x, int y, int box_width,
 	}
 }
 
+
+/*
+ * Compact controller illustration for the top LCD. It is rasterised directly
+ * into the 3DS framebuffer, so it needs no large texture or image decoder.
+ */
+static void draw_ui_disc(gfxScreen_t screen, int cx, int cy, int radius,
+	u8 r, u8 g, u8 b)
+{
+	int y;
+
+	for (y = -radius; y <= radius; y++)
+	{
+		int x = radius;
+
+		while (x > 0 && x * x + y * y > radius * radius)
+			x--;
+		drawBoxScreen(screen, cx - x, cy + y, x * 2 + 1, 1, r, g, b);
+	}
+}
+
+static void draw_ui_face_button(gfxScreen_t screen, int cx, int cy,
+	int radius, const padlink_color_t *outer,
+	const padlink_color_t *inner, bool highlighted,
+	const padlink_color_t *accent)
+{
+	if (highlighted)
+		draw_ui_disc(screen, cx, cy, radius + 3,
+			accent->r, accent->g, accent->b);
+	draw_ui_disc(screen, cx, cy, radius, outer->r, outer->g, outer->b);
+	draw_ui_disc(screen, cx, cy, radius - 3, inner->r, inner->g, inner->b);
+}
+
+void drawControllerScreen(gfxScreen_t screen, int x, int y,
+	u8 skin, u8 profile)
+{
+	padlink_color_t shell, edge, detail, button, face_a, face_b, face_x, face_y;
+	padlink_color_t dark = { 17, 19, 24 };
+	padlink_color_t white = { 220, 224, 231 };
+	padlink_color_t accent = { 230, 0, 18 };
+	padlink_color_t cyan = { 34, 177, 220 };
+	padlink_color_t red = { 232, 48, 58 };
+	padlink_color_t green = { 65, 190, 110 };
+	padlink_color_t yellow = { 236, 190, 48 };
+	padlink_color_t blue = { 65, 130, 220 };
+	padlink_color_t grey = { 92, 100, 112 };
+	int ax, ay, bx, by, xx, xy, yx, yy;
+
+	if (skin >= PADLINK_CONTROLLER_SKIN_COUNT)
+		skin = 0;
+	shell = (padlink_color_t){ 43, 47, 56 };
+	edge = (padlink_color_t){ 91, 99, 112 };
+	detail = (padlink_color_t){ 22, 25, 31 };
+	button = (padlink_color_t){ 120, 127, 139 };
+	face_a = face_b = face_x = face_y = button;
+	if (skin == 1)
+	{
+		/* Joy-Con pair: cyan left rail and red right rail. */
+		draw_ui_disc(screen, x + 43, y + 49, 26, edge.r, edge.g, edge.b);
+		drawBoxScreen(screen, x + 17, y + 15, 52, 68,
+			cyan.r, cyan.g, cyan.b);
+		draw_ui_disc(screen, x + 43, y + 15, 26, cyan.r, cyan.g, cyan.b);
+		draw_ui_disc(screen, x + 43, y + 83, 26, cyan.r, cyan.g, cyan.b);
+		draw_ui_disc(screen, x + 147, y + 49, 26, edge.r, edge.g, edge.b);
+		drawBoxScreen(screen, x + 121, y + 15, 52, 68,
+			red.r, red.g, red.b);
+		draw_ui_disc(screen, x + 147, y + 15, 26, red.r, red.g, red.b);
+		draw_ui_disc(screen, x + 147, y + 83, 26, red.r, red.g, red.b);
+		draw_ui_disc(screen, x + 43, y + 37, 10, dark.r, dark.g, dark.b);
+		draw_ui_disc(screen, x + 43, y + 37, 6, grey.r, grey.g, grey.b);
+		drawBoxScreen(screen, x + 31, y + 59, 24, 6, dark.r, dark.g, dark.b);
+		drawBoxScreen(screen, x + 40, y + 50, 6, 24, dark.r, dark.g, dark.b);
+		draw_ui_disc(screen, x + 147, y + 34, 5, dark.r, dark.g, dark.b);
+		draw_ui_disc(screen, x + 162, y + 49, 5, dark.r, dark.g, dark.b);
+		draw_ui_disc(screen, x + 147, y + 64, 5, dark.r, dark.g, dark.b);
+		draw_ui_disc(screen, x + 132, y + 49, 5, dark.r, dark.g, dark.b);
+		drawBoxScreen(screen, x + 71, y + 43, 48, 16,
+			dark.r, dark.g, dark.b);
+		drawBoxScreen(screen, x + 80, y + 47, 30, 8,
+			grey.r, grey.g, grey.b);
+		return ;
+	}
+	if (skin == 2)
+	{
+		shell = (padlink_color_t){ 220, 224, 232 };
+		edge = (padlink_color_t){ 248, 250, 255 };
+		detail = (padlink_color_t){ 80, 92, 113 };
+		button = (padlink_color_t){ 173, 183, 199 };
+		face_a = face_b = face_x = face_y = (padlink_color_t){ 206, 213, 225 };
+	}
+	else if (skin == 3)
+	{
+		face_a = green;
+		face_b = red;
+		face_x = blue;
+		face_y = yellow;
+	}
+	else if (skin == 4)
+	{
+		shell = (padlink_color_t){ 166, 169, 175 };
+		edge = (padlink_color_t){ 210, 213, 218 };
+		detail = (padlink_color_t){ 58, 62, 70 };
+		button = (padlink_color_t){ 79, 85, 94 };
+		face_a = red;
+		face_b = yellow;
+		face_x = blue;
+		face_y = green;
+	}
+	/* Outer silhouette and handles. */
+	draw_ui_disc(screen, x + 43, y + 57, 34, edge.r, edge.g, edge.b);
+	draw_ui_disc(screen, x + 147, y + 57, 34, edge.r, edge.g, edge.b);
+	drawBoxScreen(screen, x + 43, y + 16, 104, 74,
+		edge.r, edge.g, edge.b);
+	draw_ui_disc(screen, x + 43, y + 55, 30, shell.r, shell.g, shell.b);
+	draw_ui_disc(screen, x + 147, y + 55, 30, shell.r, shell.g, shell.b);
+	drawBoxScreen(screen, x + 43, y + 18, 104, 70,
+		shell.r, shell.g, shell.b);
+	drawBoxScreen(screen, x + 29, y + 29, 132, 42,
+		shell.r, shell.g, shell.b);
+	/* Shoulder buttons and central system buttons. */
+	drawBoxScreen(screen, x + 25, y + 12, 44, 8,
+		detail.r, detail.g, detail.b);
+	drawBoxScreen(screen, x + 121, y + 12, 44, 8,
+		detail.r, detail.g, detail.b);
+	drawBoxScreen(screen, x + 84, y + 27, 20, 5,
+		detail.r, detail.g, detail.b);
+	drawBoxScreen(screen, x + 88, y + 36, 12, 3,
+		detail.r, detail.g, detail.b);
+	/* D-pad. */
+	drawBoxScreen(screen, x + 28, y + 46, 29, 9,
+		detail.r, detail.g, detail.b);
+	drawBoxScreen(screen, x + 38, y + 36, 9, 29,
+		detail.r, detail.g, detail.b);
+	drawBoxScreen(screen, x + 31, y + 49, 23, 3,
+		button.r, button.g, button.b);
+	drawBoxScreen(screen, x + 41, y + 39, 3, 23,
+		button.r, button.g, button.b);
+	/* Analogue sticks. */
+	draw_ui_disc(screen, x + 68, y + 38, 14,
+		detail.r, detail.g, detail.b);
+	draw_ui_disc(screen, x + 68, y + 38, 9,
+		button.r, button.g, button.b);
+	draw_ui_disc(screen, x + 116, y + 59, 14,
+		detail.r, detail.g, detail.b);
+	draw_ui_disc(screen, x + 116, y + 59, 9,
+		button.r, button.g, button.b);
+	/* Face buttons: X top, A right, B bottom, Y left. */
+	ax = x + 151; ay = y + 42;
+	bx = x + 137; by = y + 56;
+	xx = x + 137; xy = y + 28;
+	yx = x + 123; yy = y + 42;
+	draw_ui_face_button(screen, xx, xy, 8, &detail, &face_x,
+		profile == 2, &accent);
+	draw_ui_face_button(screen, ax, ay, 8, &detail, &face_a,
+		profile == 1, &accent);
+	draw_ui_face_button(screen, bx, by, 8, &detail, &face_b,
+		profile == 1, &accent);
+	draw_ui_face_button(screen, yx, yy, 8, &detail, &face_y,
+		profile == 2, &accent);
+	/* + and - indicators. */
+	drawBoxScreen(screen, x + 101, y + 25, 8, 2,
+		detail.r, detail.g, detail.b);
+	drawBoxScreen(screen, x + 104, y + 22, 2, 8,
+		detail.r, detail.g, detail.b);
+	drawBoxScreen(screen, x + 79, y + 25, 8, 2,
+		detail.r, detail.g, detail.b);
+}
+
 static void draw_string_to_framebuffer(u8 *fb, u16 width, u16 height,
 	int sx, int sy, const char *str,
 	u8 r, u8 g, u8 b, u8 shadow_r, u8 shadow_g, u8 shadow_b)

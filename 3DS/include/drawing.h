@@ -26,6 +26,7 @@ void clearScreenOn(gfxScreen_t screen);
 void clearScreenColorOn(gfxScreen_t screen, u8 r, u8 g, u8 b);
 void drawPixelRGBScreen(gfxScreen_t screen, int x, int y, u8 r, u8 g, u8 b);
 void drawBoxScreen(gfxScreen_t screen, int x, int y, int width, int height, u8 r, u8 g, u8 b);
+void drawControllerScreen(gfxScreen_t screen, int x, int y, u8 skin, u8 profile);
 void drawStringScreen(gfxScreen_t screen, int sx, int sy, const char *format, ...);
 void drawStringScreenColor(gfxScreen_t screen, int sx, int sy,
 	u8 r, u8 g, u8 b, u8 shadow_r, u8 shadow_g, u8 shadow_b,

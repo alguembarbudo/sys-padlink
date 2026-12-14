@@ -8,6 +8,7 @@
 #define PADLINK_BUTTON_TARGET_COUNT 14
 #define PADLINK_BUTTON_SOURCE_COUNT 13
 #define PADLINK_THEME_COUNT 5
+#define PADLINK_CONTROLLER_SKIN_COUNT 5
 
 #define PADLINK_MENU_DISPLAY_BOTH 0
 #define PADLINK_MENU_DISPLAY_TOP 1
@@ -47,6 +48,7 @@ typedef struct
 	u8 menu_display;
 	u8 blackout_unused;
 	u8 theme;
+	u8 controller_skin;
 	u8 button_map[PADLINK_BUTTON_TARGET_COUNT];
 } padlink_settings_t;
 
