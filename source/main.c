@@ -59,6 +59,10 @@ static bool v2_sequence_initialized = false;
 static u16 v2_last_sequence = 0;
 static Result hiddbg_init_result = 0;
 static Result socket_init_result = 0;
+#ifdef DEBUG
+static Result debug_fs_init_result = 0;
+static Result debug_sd_mount_result = 0;
+#endif
 static const SocketInitConfig	sockInitConf =
 {
 	.udp_tx_buf_size = 0x2600,
@@ -81,10 +85,16 @@ FILE		*arq = NULL;
 
 static void send_diagnostic_reply(const char *message)
 {
+	ssize_t sent;
+	int send_errno;
+
 	if (cliaddr_len == 0)
 		cliaddr_len = sizeof(cliaddr);
-	sendto(socket_fd, message, strlen(message), 0,
+	sent = sendto(socket_fd, message, strlen(message), 0,
 		(struct sockaddr *)&cliaddr, cliaddr_len);
+	send_errno = sent < 0 ? errno : 0;
+	print_to_file(arq, "send diagnostic reply: bytes=%ld errno=%d\\n",
+		(long)sent, send_errno);
 }
 
 static void send_input_ack(const char *message)
@@ -97,6 +107,8 @@ static void send_input_ack(const char *message)
 		(struct sockaddr *)&cliaddr, cliaddr_len);
 	udp_last_ack_result = (int)result;
 	udp_last_ack_errno = result < 0 ? errno : 0;
+	print_to_file(arq, "send legacy ACK: bytes=%ld errno=%d\\n",
+		(long)result, udp_last_ack_errno);
 	if (result >= 0)
 		udp_input_acks_sent++;
 }
@@ -114,6 +126,8 @@ static void send_packet_v2_ack(u16 sequence, u16 result)
         (struct sockaddr *)&cliaddr, cliaddr_len);
     udp_last_ack_result = (int)sent;
     udp_last_ack_errno = sent < 0 ? errno : 0;
+    print_to_file(arq, "send V2 ACK seq=%u: bytes=%ld errno=%d\\n",
+        (unsigned int)sequence, (long)sent, udp_last_ack_errno);
     if (sent >= 0)
         udp_input_acks_sent++;
 }
@@ -261,8 +275,9 @@ void __appInit(void)
 	// Keep the result for the DEBUG SD-card startup report.
 
 #ifdef DEBUG
-	fsInitialize();
-	fsdevMountSdmc();
+	debug_fs_init_result = fsInitialize();
+	if (R_SUCCEEDED(debug_fs_init_result))
+		debug_sd_mount_result = fsdevMountSdmc();
 #endif
 
 	smExit();
@@ -294,6 +309,8 @@ int main(int argc, char *argv[])
 		fprintf(arq, "Sys-PadLink startup diagnostics\\n");
 		fprintf(arq, "hiddbgInitialize=0x%08X\\n", (unsigned int)hiddbg_init_result);
 		fprintf(arq, "socketInitialize=0x%08X\\n", (unsigned int)socket_init_result);
+		fprintf(arq, "fsInitialize=0x%08X sdmcMount=0x%08X\\n",
+			(unsigned int)debug_fs_init_result, (unsigned int)debug_sd_mount_result);
 		fprintf(arq, "init_flag=%u workmem=%s\\n",
 			(unsigned int)init_flag, workmem != NULL ? "allocated" : "NULL");
 		fflush(arq);
@@ -442,6 +459,9 @@ int main(int argc, char *argv[])
 				(struct sockaddr *)&cliaddr, cliaddr_len);
 			udp_last_discovery_send = (int)sent;
 			udp_last_discovery_errno = sent < 0 ? errno : 0;
+			print_to_file(arq, "discovery response: bytes=%ld errno=%d peer_port=%u\\n",
+				(long)sent, udp_last_discovery_errno,
+				(unsigned int)ntohs(cliaddr.sin_port));
 			/* A second reply tests Switch-to-3DS delivery independently of input. */
 			if (sent >= 0)
 				send_switch_status_reply();
@@ -524,7 +544,12 @@ int main(int argc, char *argv[])
 	finalize();
 
 #ifdef DEBUG
-	fclose(arq);
+	if (arq != NULL)
+	{
+		fprintf(arq, "Sys-PadLink main loop exited.\\n");
+		fclose(arq);
+		arq = NULL;
+	}
 #endif
 
 	return (0);
