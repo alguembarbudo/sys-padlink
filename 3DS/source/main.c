@@ -107,6 +107,141 @@ static void draw_app_string(const padlink_settings_t *settings,
 				"%s", line);
 }
 
+
+static void app_draw_text(gfxScreen_t screen, int x, int y,
+	const padlink_color_t *color, const padlink_palette_t *palette,
+	const char *format, ...)
+{
+	char line[192];
+	va_list args;
+
+	va_start(args, format);
+	vsnprintf(line, sizeof(line), format, args);
+	va_end(args);
+	drawStringScreenColor(screen, x, y, color->r, color->g, color->b,
+		palette->shadow.r, palette->shadow.g, palette->shadow.b,
+		"%s", line);
+}
+
+static void app_draw_panel(gfxScreen_t screen, int x, int y,
+	int width, int height, const char *title,
+	const padlink_palette_t *palette)
+{
+	drawBoxScreen(screen, x, y, width, height,
+		palette->border.r, palette->border.g, palette->border.b);
+	drawBoxScreen(screen, x + 1, y + 1, width - 2, height - 2,
+		palette->panel.r, palette->panel.g, palette->panel.b);
+	drawBoxScreen(screen, x + 1, y + 1, width - 2, 21,
+		palette->header.r, palette->header.g, palette->header.b);
+	app_draw_text(screen, x + 8, y + 7, &palette->text, palette,
+		"%s", title);
+}
+
+static void draw_active_connection_ui(const padlink_settings_t *settings,
+	const char *server_ip, u32 tx_count, u32 rx_count, u32 keys,
+	const circlePosition *circle_pad, const payload *input,
+	const char *switch_status, const char *last_ack,
+	bool discovery_ok, bool status_probe_ok)
+{
+	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
+	const padlink_color_t *link_color = rx_count > 0
+		? &palette->positive : &palette->info;
+	const char *link_state = rx_count > 0 ? "CONNECTED" : "WAITING";
+	char ack_line[32];
+
+	snprintf(ack_line, sizeof(ack_line), "%.25s",
+		last_ack != NULL ? last_ack : "NONE");
+
+	if (app_screen_selected(settings, GFX_TOP))
+	{
+		clearScreenColorOn(GFX_TOP, palette->background.r,
+			palette->background.g, palette->background.b);
+		drawBoxScreen(GFX_TOP, 0, 0, 400, 4,
+			palette->accent.r, palette->accent.g, palette->accent.b);
+		app_draw_text(GFX_TOP, 10, 9, &palette->text, palette, "SYS-PADLINK");
+		app_draw_text(GFX_TOP, 125, 9, &palette->muted, palette,
+			"3DS  <->  SWITCH PRO CONTROLLER");
+
+		app_draw_panel(GFX_TOP, 8, 31, 234, 178,
+			"ACTIVE CONTROLLER", palette);
+		drawControllerScreen(GFX_TOP, 38, 65,
+			settings->controller_skin, settings->profile);
+		app_draw_text(GFX_TOP, 18, 164, &palette->muted, palette,
+			"MODEL: %u  PROFILE: %u",
+			(unsigned int)settings->controller_skin,
+			(unsigned int)settings->profile);
+		app_draw_text(GFX_TOP, 18, 181, &palette->muted, palette,
+			"RIGHT STICK: %s",
+			settings->touchscreen_right_stick ? "TOUCHSCREEN" : "DISABLED");
+		app_draw_text(GFX_TOP, 18, 196, &palette->muted, palette,
+			"INPUT: %s", keys ? "ACTIVE" : "IDLE");
+
+		app_draw_panel(GFX_TOP, 248, 31, 144, 178,
+			"LINK STATUS", palette);
+		app_draw_text(GFX_TOP, 260, 64, link_color, palette,
+			"%s", link_state);
+		app_draw_text(GFX_TOP, 260, 82, &palette->muted, palette,
+			"SWITCH IP");
+		app_draw_text(GFX_TOP, 260, 96, &palette->text, palette,
+			"%.18s", server_ip != NULL ? server_ip : "UNKNOWN");
+		drawBoxScreen(GFX_TOP, 260, 116, 118, 1,
+			palette->border.r, palette->border.g, palette->border.b);
+		app_draw_text(GFX_TOP, 260, 128, &palette->muted, palette,
+			"TX  %lu", (unsigned long)tx_count);
+		app_draw_text(GFX_TOP, 260, 145, &palette->muted, palette,
+			"RX  %lu", (unsigned long)rx_count);
+		app_draw_text(GFX_TOP, 260, 163, &palette->muted, palette,
+			"DISCOVERY: %s", discovery_ok ? "OK" : "--");
+		app_draw_text(GFX_TOP, 260, 180, &palette->muted, palette,
+			"STATUS: %s", status_probe_ok ? "OK" : "--");
+		app_draw_text(GFX_TOP, 10, 222, &palette->muted, palette,
+			"START + SELECT: DISCONNECT");
+	}
+
+	if (app_screen_selected(settings, GFX_BOTTOM))
+	{
+		clearScreenColorOn(GFX_BOTTOM, palette->background.r,
+			palette->background.g, palette->background.b);
+		drawBoxScreen(GFX_BOTTOM, 0, 0, 320, 4,
+			palette->accent.r, palette->accent.g, palette->accent.b);
+		app_draw_text(GFX_BOTTOM, 9, 9, &palette->text, palette,
+			"CONTROLLER TELEMETRY");
+		app_draw_text(GFX_BOTTOM, 233, 9, link_color, palette, "%s", link_state);
+
+		app_draw_panel(GFX_BOTTOM, 8, 32, 148, 62,
+			"LEFT STICK", palette);
+		app_draw_text(GFX_BOTTOM, 18, 63, &palette->text, palette,
+			"X %d", circle_pad != NULL ? circle_pad->dx : 0);
+		app_draw_text(GFX_BOTTOM, 84, 63, &palette->text, palette,
+			"Y %d", circle_pad != NULL ? circle_pad->dy : 0);
+
+		app_draw_panel(GFX_BOTTOM, 164, 32, 148, 62,
+			"RIGHT STICK", palette);
+		app_draw_text(GFX_BOTTOM, 174, 63, &palette->text, palette,
+			"X %d", input != NULL ? input->analog_right_x : 0);
+		app_draw_text(GFX_BOTTOM, 240, 63, &palette->text, palette,
+			"Y %d", input != NULL ? input->analog_right_y : 0);
+
+		app_draw_panel(GFX_BOTTOM, 8, 102, 148, 62,
+			"NETWORK", palette);
+		app_draw_text(GFX_BOTTOM, 18, 132, &palette->positive, palette,
+			"TX %lu", (unsigned long)tx_count);
+		app_draw_text(GFX_BOTTOM, 84, 132, &palette->positive, palette,
+			"RX %lu", (unsigned long)rx_count);
+
+		app_draw_panel(GFX_BOTTOM, 164, 102, 148, 62,
+			"TOUCH STICK", palette);
+		app_draw_text(GFX_BOTTOM, 174, 132, &palette->text, palette,
+			"%s", settings->touchscreen_right_stick
+				? ((keys & KEY_TOUCH) ? "IN USE" : "READY") : "DISABLED");
+
+		app_draw_panel(GFX_BOTTOM, 8, 172, 304, 51,
+			"LAST SWITCH RESPONSE", palette);
+		app_draw_text(GFX_BOTTOM, 18, 201, &palette->muted, palette,
+			"%.35s", ack_line);
+	}
+}
+
 static char *readSettings(void)
 {
 	FILE		*file;
@@ -364,10 +499,6 @@ int main(void)
 
 	// Keep the UDP socket bound across discovery and controller packets.
 	clear_app_screens(&settings);
-	draw_app_string(&settings, 10, 10, "PADLINK / AZAHAR CLIENT");
-	draw_app_string(&settings, 10, 30, "Switch: %s", server_ip);
-	draw_app_string(&settings, 10, 50, "Waiting for input...");
-	draw_app_string(&settings, 10, 70, "START + SELECT: exit");
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
@@ -446,33 +577,9 @@ int main(void)
 
 		if ((frame_counter++ % 15) == 0)
 		{
-			clear_app_screens(&settings);
-			draw_app_string(&settings, 8, 8, "PADLINK / AZAHAR CLIENT");
-			draw_app_string(&settings, 8, 28, "Switch: %s", server_ip);
-			draw_app_string(&settings, 8, 44, "TX: %u   RX: %u", (unsigned int)tx_count,
-				(unsigned int)rx_count);
-			draw_app_string(&settings, 8, 60, "KEYS: %08X", (unsigned int)keys);
-			draw_app_string(&settings, 8, 76, "LEFT STICK: %d %d", circlePad.dx, circlePad.dy);
-			draw_app_string(&settings, 8, 92, "RIGHT STICK: %d %d",
-				packet_payload_input.analog_right_x,
-				packet_payload_input.analog_right_y);
-			draw_app_string_color(&settings, 8, 108,
-				discovery_ok ? &padlink_theme_get(settings.theme)->positive
-					: &padlink_theme_get(settings.theme)->muted,
-				"DISCOVERY: %s", discovery_ok ? "REPLY OK" : "NO REPLY");
-			draw_app_string_color(&settings, 8, 124,
-				status_probe_ok ? &padlink_theme_get(settings.theme)->positive
-					: &padlink_theme_get(settings.theme)->muted,
-				"STATUS QUERY: %s", status_probe_ok ? "REPLY OK" : "NO REPLY");
-			draw_app_string(&settings, 8, 140, "SW: %.35s", switch_status);
-			draw_app_string(&settings, 8, 156, "%.35s",
-				strlen(switch_status) > 35 ? switch_status + 35 : "");
-			draw_app_string(&settings, 8, 172, "%.35s",
-				strlen(switch_status) > 70 ? switch_status + 70 : "");
-			draw_app_string(&settings, 8, 188, "ACK: %.30s", last_ack);
-			draw_app_string(&settings, 8, 204, "TOUCH STICK: %s",
-				settings.touchscreen_right_stick ? "ON" : "OFF");
-			draw_app_string(&settings, 8, 220, "START + SELECT: exit");
+			draw_active_connection_ui(&settings, server_ip, tx_count, rx_count,
+				keys, &circlePad, &packet_payload_input, switch_status,
+				last_ack, discovery_ok, status_probe_ok);
 			gfxFlushBuffers();
 			gfxSwapBuffers();
 		}
