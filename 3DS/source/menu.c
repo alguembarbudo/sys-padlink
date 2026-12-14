@@ -29,12 +29,6 @@ static const char *source_names[PADLINK_BUTTON_SOURCE_COUNT] =
 	"UP", "DOWN", "LEFT", "RIGHT"
 };
 
-static const u32 source_masks[PADLINK_BUTTON_SOURCE_COUNT] =
-{
-	0, KEY_A, KEY_B, KEY_X, KEY_Y, KEY_L, KEY_R, KEY_SELECT,
-	KEY_START, KEY_DUP, KEY_DDOWN, KEY_DLEFT, KEY_DRIGHT
-};
-
 static void apply_profile(padlink_settings_t *settings, u8 profile)
 {
 	static const u8 standard[PADLINK_BUTTON_TARGET_COUNT] =
