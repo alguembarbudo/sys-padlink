@@ -323,7 +323,8 @@ int main(void)
 		goto exit;
 	}
 
-	server_ip = discover_server_ip(socket_fd);
+	server_ip = discover_server_ip(socket_fd, switch_status,
+		sizeof(switch_status));
 	if (server_ip == NULL)
 		server_ip = readSettings();
 
@@ -340,7 +341,11 @@ int main(void)
 	}
 
 	status_probe_ok = probe_switch_status(socket_fd, server_ip,
-		switch_status, sizeof(switch_status));
+		last_ack, sizeof(last_ack));
+	if (status_probe_ok)
+		snprintf(switch_status, sizeof(switch_status), "%s", last_ack);
+	else if (strncmp(switch_status, "DISCOVERY", 9) == 0)
+		; /* Keep the discovery-side counters visible when STATUS has no reply. */
 
 	clear_app_screens(&settings);
 	// draw_app_string(&settings, 10, 10, "Connecting to %s on port %d...", settings.IPString, settings.port);
