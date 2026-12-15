@@ -6,11 +6,14 @@
 
 #include "drawing.h"
 #include "theme.h"
-#include "joycon_bgr.h"
-#include "dualsense_bgr.h"
-#include "xbox_bgr.h"
-#include "steam_bgr.h"
-#include "retro_bgr.h"
+#include "switchpro_bgra.h"
+#include "joycon_bgra.h"
+#include "dualsense_bgra.h"
+#include "xbox_bgra.h"
+#include "steam_bgra.h"
+#include "retro_bgra.h"
+#include "joycon_left_bgra.h"
+#include "joycon_right_bgra.h"
 
 static const u8 fonts[] = { //Fonte 8x8 1BPP
 	0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 //tile:0
@@ -290,7 +293,7 @@ static void draw_ui_face_button(gfxScreen_t screen, int cx, int cy,
 #define PADLINK_CONTROLLER_THUMB_HEIGHT 112
 
 static void draw_controller_photo(gfxScreen_t screen, int x, int y,
-	const u8 *image_bgr)
+	const u8 *image_bgra)
 {
 	u16 fb_width = 0;
 	u16 fb_height = 0;
@@ -298,21 +301,20 @@ static void draw_controller_photo(gfxScreen_t screen, int x, int y,
 	int px;
 	int py;
 
-	if (fb == NULL || image_bgr == NULL)
+	if (fb == NULL || image_bgra == NULL)
 		return ;
 
-	/* A restrained frame keeps the generated product photo inside the card. */
+	/* Transparent pixels reveal the actual themed card below. */
 	drawBoxScreen(screen, x - 3, y - 3,
-		PADLINK_CONTROLLER_THUMB_WIDTH + 6,
-		PADLINK_CONTROLLER_THUMB_HEIGHT + 6, 76, 84, 98);
-	drawBoxScreen(screen, x - 1, y - 1,
-		PADLINK_CONTROLLER_THUMB_WIDTH + 2,
-		PADLINK_CONTROLLER_THUMB_HEIGHT + 2, 218, 222, 228);
+		PADLINK_CONTROLLER_THUMB_WIDTH + 6, 2, 76, 84, 98);
+	drawBoxScreen(screen, x - 3, y + PADLINK_CONTROLLER_THUMB_HEIGHT + 1,
+		PADLINK_CONTROLLER_THUMB_WIDTH + 6, 2, 76, 84, 98);
+	drawBoxScreen(screen, x - 3, y - 1, 2,
+		PADLINK_CONTROLLER_THUMB_HEIGHT + 2, 76, 84, 98);
+	drawBoxScreen(screen, x + PADLINK_CONTROLLER_THUMB_WIDTH + 1, y - 1, 2,
+		PADLINK_CONTROLLER_THUMB_HEIGHT + 2, 76, 84, 98);
 
-	/*
-	 * The software framebuffer is BGR8 and column-major. Copy the prepared
-	 * BGR8 thumbnail directly, clipping to the active LCD dimensions.
-	 */
+	/* Alpha-composite BGRA pixels into the column-major BGR8 framebuffer. */
 	for (px = 0; px < PADLINK_CONTROLLER_THUMB_WIDTH; px++)
 	{
 		int screen_x = x + px;
@@ -323,16 +325,32 @@ static void draw_controller_photo(gfxScreen_t screen, int x, int y,
 			int screen_y = y + py;
 			u32 dst_offset;
 			u32 src_offset;
+			u32 alpha;
+			u32 inverse_alpha;
 
 			if (screen_y < 0 || screen_y >= fb_width)
 				continue ;
 			dst_offset = ((u32)screen_x * fb_width
 				+ (fb_width - 1 - (u32)screen_y)) * 3;
 			src_offset = ((u32)py * PADLINK_CONTROLLER_THUMB_WIDTH
-				+ (u32)px) * 3;
-			fb[dst_offset] = image_bgr[src_offset];
-			fb[dst_offset + 1] = image_bgr[src_offset + 1];
-			fb[dst_offset + 2] = image_bgr[src_offset + 2];
+				+ (u32)px) * 4;
+			alpha = image_bgra[src_offset + 3];
+			if (alpha == 0)
+				continue ;
+			if (alpha == 255)
+			{
+				fb[dst_offset] = image_bgra[src_offset];
+				fb[dst_offset + 1] = image_bgra[src_offset + 1];
+				fb[dst_offset + 2] = image_bgra[src_offset + 2];
+				continue ;
+			}
+			inverse_alpha = 255 - alpha;
+			fb[dst_offset] = (u8)((image_bgra[src_offset] * alpha
+				+ fb[dst_offset] * inverse_alpha + 127) / 255);
+			fb[dst_offset + 1] = (u8)((image_bgra[src_offset + 1] * alpha
+				+ fb[dst_offset + 1] * inverse_alpha + 127) / 255);
+			fb[dst_offset + 2] = (u8)((image_bgra[src_offset + 2] * alpha
+				+ fb[dst_offset + 2] * inverse_alpha + 127) / 255);
 		}
 	}
 
@@ -345,12 +363,14 @@ static const u8 *controller_photo_for_skin(u8 skin)
 {
 	static const u8 *const photos[PADLINK_CONTROLLER_SKIN_COUNT] =
 	{
-		NULL,
-		joycon_bgr,
-		dualsense_bgr,
-		xbox_bgr,
-		steam_bgr,
-		retro_bgr
+		switchpro_bgra,
+		joycon_bgra,
+		dualsense_bgra,
+		xbox_bgra,
+		steam_bgra,
+		retro_bgra,
+		joycon_left_bgra,
+		joycon_right_bgra
 	};
 
 	if (skin >= PADLINK_CONTROLLER_SKIN_COUNT)
@@ -374,8 +394,8 @@ void drawControllerScreen(gfxScreen_t screen, int x, int y,
 		skin = 0;
 
 	/*
-	 * Use the repository's real controller photos for the five matching
-	 * models. The Switch Pro silhouette remains the native vector fallback.
+	 * Each selectable profile has transparent artwork. The original vector
+	 * illustration below remains a defensive fallback only.
 	 */
 	photo = controller_photo_for_skin(skin);
 	if (photo != NULL)
