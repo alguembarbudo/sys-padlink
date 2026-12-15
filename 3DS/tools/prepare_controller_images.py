@@ -19,11 +19,11 @@ THUMB_HEIGHT = 112
 # Normalized crop rectangles in the existing five-controller contact sheet:
 # Joy-Con, DualSense, Xbox, Steam Deck, and retro controller.
 CROPS = {
-    "joycon": (0.012, 0.370, 0.202, 0.610),
-    "dualsense": (0.208, 0.370, 0.401, 0.610),
-    "xbox": (0.407, 0.370, 0.601, 0.610),
-    "steam": (0.608, 0.370, 0.798, 0.610),
-    "retro": (0.804, 0.370, 0.990, 0.610),
+    "joycon": (0.012, 0.370, 0.202, 0.625),
+    "dualsense": (0.208, 0.370, 0.401, 0.625),
+    "xbox": (0.407, 0.370, 0.601, 0.625),
+    "steam": (0.608, 0.370, 0.798, 0.625),
+    "retro": (0.804, 0.370, 0.990, 0.625),
 }
 
 
