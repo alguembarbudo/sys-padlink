@@ -450,9 +450,9 @@ static void draw_mapping_menu_on_screen(const padlink_settings_t *settings,
 				palette->accent.r, palette->accent.g, palette->accent.b);
 		draw_menu_row_text(settings, screen, active, x + 6, y + 6,
 			"%s", target_short_names[i]);
-		drawBoxScreen(screen, x + card_width - 51, y + 3, 46, 14,
+		drawBoxScreen(screen, x + card_width - 54, y + 3, 49, 14,
 			palette->header.r, palette->header.g, palette->header.b);
-		draw_menu_row_text(settings, screen, true, x + card_width - 47, y + 6,
+		draw_menu_row_text(settings, screen, true, x + card_width - 50, y + 6,
 			"%s", source_names[settings->button_map[i]]);
 	}
 	draw_theme_text(settings, screen, 8, 207, "UP/DOWN: TARGET");
