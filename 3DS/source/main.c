@@ -218,8 +218,9 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 	const padlink_color_t *link_color = rx_count > 0
 		? &palette->positive : &palette->info;
 	const char *link_state = rx_count > 0 ? "CONECTADO" : "AGUARDANDO";
-	static const char *skin_names[] =
-		{ "SWITCH PRO", "JOY-CON", "DUALSENSE", "XBOX", "STEAM", "RETRO" };
+	static const char *skin_names[PADLINK_CONTROLLER_SKIN_COUNT] =
+		{ "SWITCH PRO", "JOY-CON", "DUALSENSE", "XBOX", "STEAM", "RETRO",
+		  "JOY-CON ESQ.", "JOY-CON DIR." };
 	static const char *profile_names[] =
 		{ "PADRÃO", "TROCA A/B", "TROCA X/Y" };
 	char ack_line[32];
