@@ -82,3 +82,15 @@
 - A descoberta por broadcast só é usada quando não existe IP estático válido; assim, um erro EACCES (13) no broadcast não interrompe a tentativa de conexão unicast.
 - O painel mantém o resultado real da consulta direta em `SW`, em vez de deixar a mensagem antiga de falha do broadcast aparentar ser o estado da conexão.
 - Build e teste no Azahar/hardware ainda pendentes para esta alteração.
+
+
+## 2026-12-15 — servidor UDP independente do Hiddbg e botão STOP TX
+
+- O sysmodule associa o socket UDP à porta 6000 antes de tentar anexar o buffer Hiddbg e o controle virtual.
+- Falhas de inicialização do Hiddbg, do buffer ou do dispositivo virtual não encerram o servidor UDP; PADLINK_STATUS e PADLINK_V2_HELLO continuam disponíveis para diagnóstico e negociação.
+- PADLINK_STATUS informa o estado do buffer e do dispositivo virtual, além do último resultado Hiddbg.
+- O laço do sysmodule não depende mais de appletMainLoop.
+- O cliente 3DS ganha botão tátil STOP TX na tela inferior. O botão envia PADLINK_RELEASE, interrompe o envio contínuo, fecha somente a sessão UDP e retorna ao menu sem fechar o aplicativo.
+- O botão ocupa os 18 pixels superiores da tela inferior para não conflitar com as hitboxes do Virtual Pad.
+- START + SELECT continua como atalho de saída do aplicativo.
+- Build e validação no Switch/Azahar ainda pendentes.
