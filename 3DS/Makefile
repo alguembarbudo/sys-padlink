@@ -96,7 +96,7 @@ export TOPDIR	:=	$(CURDIR)
 export VPATH	:=	$(foreach dir,$(SOURCES),$(CURDIR)/$(dir)) \
 			$(foreach dir,$(GRAPHICS),$(CURDIR)/$(dir)) \
 			$(foreach dir,$(DATA),$(CURDIR)/$(dir)) \
-			$(CURDIR)/$(BGRDIR)
+			$(BGRDIR)
 
 export DEPSDIR	:=	$(CURDIR)/$(BUILD)
 
@@ -184,7 +184,7 @@ endif
 all: $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES) $(IMAGE_STAMP)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
-$(IMAGE_STAMP): $(CONTROLLER_SOURCE) $(CONTROLLER_PREP) | $(REPO_TOPDIR)/$(BUILD)
+$(IMAGE_STAMP): $(CONTROLLER_SOURCE) $(CONTROLLER_PREP) | $(BUILD)
 	@mkdir -p $(BGRDIR)
 	@$(PYTHON) $(CONTROLLER_PREP) --input $(CONTROLLER_SOURCE) --output $(BGRDIR)
 	@touch $@
