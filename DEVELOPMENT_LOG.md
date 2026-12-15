@@ -112,3 +112,15 @@
 - Replaced the dashboard footer hint with an always-visible START + SELECT exit instruction.
 - The existing transmission-loop shortcut and STOP TX behavior are unchanged.
 - Runtime validation on Azahar is pending.
+
+
+## 2026-12-15 — Interface visual, controles e PT-BR
+
+- Criado preparador de miniaturas de controles em Python padrão, sem Pillow ou ImageMagick.
+- A folha de referências já versionada gera cinco miniaturas BGR8 compactas: Joy-Con, DualSense, Xbox, Steam Deck e controle retrô.
+- Miniaturas são convertidas e incorporadas ao executável 3DS durante o build; Switch Pro mantém o desenho vetorial nativo.
+- Menu principal, mapeamento, teste de entrada, Virtual Pad, transmissão e estados de conexão foram localizados para português brasileiro.
+- Adicionado suporte a glifos UTF-8 para Á, Ã, Ç, É, Í, Ó, Õ e Ú no renderizador bitmap.
+- Adicionada renderização com largura máxima para impedir que textos ultrapassem cartões e cabeçalhos.
+- Os rótulos do Virtual Pad foram encurtados/localizados e o botão de parada passou a exibir apenas “PARAR”.
+- O helper de imagens e as alterações visuais ainda precisam de compilação e validação em Azahar; comunicação UDP, STOP TX e START + SELECT não foram alterados intencionalmente.
