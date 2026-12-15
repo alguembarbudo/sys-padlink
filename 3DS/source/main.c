@@ -63,7 +63,7 @@ static void clear_app_screens(const padlink_settings_t *settings)
 			drawStringScreenColor(screens[i], 12, 120,
 				palette->muted.r, palette->muted.g, palette->muted.b,
 				palette->shadow.r, palette->shadow.g, palette->shadow.b,
-				"OCULTAR TELA: NAO");
+				"OCULTAR TELA: NÃO");
 		}
 	}
 }
@@ -149,7 +149,7 @@ static void draw_stop_button(const padlink_palette_t *palette)
 		PADLINK_STOP_BUTTON_H - 4,
 		palette->selection.r, palette->selection.g, palette->selection.b);
 	app_draw_text(GFX_BOTTOM, PADLINK_STOP_BUTTON_X + 13,
-		PADLINK_STOP_BUTTON_Y + 5, &palette->selected_text, palette, "PARAR TX");
+		PADLINK_STOP_BUTTON_Y + 5, &palette->selected_text, palette, "PARAR");
 }
 
 static bool stop_button_touched(const touchPosition *touch, bool touch_active)
@@ -221,7 +221,7 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 	static const char *skin_names[] =
 		{ "PRO SWITCH", "JOY-CON", "DUALSENSE", "XBOX", "STEAM DECK", "RETRO" };
 	static const char *profile_names[] =
-		{ "PADRAO", "TROCA A/B", "TROCA X/Y" };
+		{ "PADRÃO", "TROCA A/B", "TROCA X/Y" };
 	char ack_line[32];
 	char switch_line[32];
 	char lcd_line[24];
@@ -249,6 +249,18 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 		&& (strstr(switch_status, "NO SWITCH REPLY") != NULL
 			|| strstr(switch_status, "TIMEOUT") != NULL))
 		snprintf(switch_line, sizeof(switch_line), "SEM RESPOSTA");
+	else if (switch_status != NULL && strstr(switch_status, "INVALID SWITCH IP") != NULL)
+		snprintf(switch_line, sizeof(switch_line), "IP DO SWITCH INVALIDO");
+	else if (switch_status != NULL && strstr(switch_status, "SEND ERROR") != NULL)
+		snprintf(switch_line, sizeof(switch_line), "ERRO AO CONSULTAR");
+	else if (switch_status != NULL && strstr(switch_status, "POLL ERROR") != NULL)
+		snprintf(switch_line, sizeof(switch_line), "ERRO NA LEITURA");
+	else if (switch_status != NULL && strstr(switch_status, "RECV ERROR") != NULL)
+		snprintf(switch_line, sizeof(switch_line), "ERRO AO RECEBER");
+	else if (switch_status != NULL && strstr(switch_status, "UNEXPECTED DATAGRAM") != NULL)
+		snprintf(switch_line, sizeof(switch_line), "RESPOSTA INESPERADA");
+	else if (switch_status != NULL && strstr(switch_status, "DISCOVERY") != NULL)
+		snprintf(switch_line, sizeof(switch_line), "BUSCA SEM RESPOSTA");
 	else
 		snprintf(switch_line, sizeof(switch_line), "%.28s",
 			switch_status != NULL ? switch_status : "SEM STATUS");
@@ -287,10 +299,10 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 		app_draw_text_fit(GFX_TOP, 18, 187, 210, &palette->muted, palette,
 			"PERFIL: %s", profile_names[profile]);
 		app_draw_text_fit(GFX_TOP, 18, 200, 210, &palette->muted, palette,
-			"BOTOES: %s", settings->custom_mapping ? "PERSONAL." : "PADRAO");
+			"BOTÕES: %s", settings->custom_mapping ? "PERSONAL." : "PADRAO");
 
 		app_draw_panel(GFX_TOP, 248, 31, 144, 178,
-			"CONEXAO", palette);
+			"CONEXÃO", palette);
 		app_draw_text(GFX_TOP, 260, 64, link_color, palette,
 			"%s", link_state);
 		app_draw_text(GFX_TOP, 260, 82, &palette->muted, palette,
@@ -332,14 +344,14 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 		draw_stop_button(palette);
 
 		app_draw_panel(GFX_BOTTOM, 8, 32, 148, 62,
-			"ANALOG. ESQ.", palette);
+			"ANALÓG. ESQ.", palette);
 		app_draw_text(GFX_BOTTOM, 18, 63, &palette->text, palette,
 			"X %d", circle_pad != NULL ? circle_pad->dx : 0);
 		app_draw_text(GFX_BOTTOM, 84, 63, &palette->text, palette,
 			"Y %d", circle_pad != NULL ? circle_pad->dy : 0);
 
 		app_draw_panel(GFX_BOTTOM, 164, 32, 148, 62,
-			"ANALOG. DIR.", palette);
+			"ANALÓG. DIR.", palette);
 		app_draw_text(GFX_BOTTOM, 174, 63, &palette->text, palette,
 			"X %d", input != NULL ? input->analog_right_x : 0);
 		app_draw_text(GFX_BOTTOM, 240, 63, &palette->text, palette,
@@ -358,7 +370,7 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 			"%s", right_input_state);
 
 		app_draw_panel(GFX_BOTTOM, 8, 172, 304, 51,
-			"ULTIMA RESPOSTA", palette);
+			"ÚLTIMA RESPOSTA", palette);
 		app_draw_text(GFX_BOTTOM, 18, 201, &palette->muted, palette,
 			"ACK: %.27s", ack_line);
 		app_draw_text(GFX_BOTTOM, 18, 213, &palette->muted, palette,
@@ -581,8 +593,8 @@ int main(void)
 	u32		frame_counter = 0;
 	u32		tx_count = 0;
 	u32		rx_count = 0;
-	char		last_ack[96] = "Waiting for input ACK";
-	char		switch_status[128] = "STATUS: NOT QUERIED";
+	char		last_ack[96] = "AGUARDANDO ACK";
+	char		switch_status[128] = "STATUS: NÃO CONSULTADO";
 	char		receive_buffer[128];
 	bool		status_probe_ok = false;
 	bool		discovery_ok = false;
@@ -687,7 +699,7 @@ int main(void)
 	{
 		clear_app_screens(&settings);
 		draw_app_string(&settings, 10, 10, "FALHA NA PORTA UDP %d.", PORT);
-		draw_app_string(&settings, 10, 30, "Error: %d", errno);
+		draw_app_string(&settings, 10, 30, "ERRO: %d", errno);
 		draw_app_string(&settings, 10, 50, "START + SELECT: SAIR");
 		gfxFlushBuffers();
 		gfxSwapBuffers();
@@ -703,7 +715,7 @@ int main(void)
 	server_ip = readSettings();
 	if (server_ip != NULL)
 	{
-		snprintf(switch_status, sizeof(switch_status), "STATIC IP: %.18s",
+		snprintf(switch_status, sizeof(switch_status), "IP FIXO: %.18s",
 			server_ip);
 		status_probe_ok = probe_switch_status(socket_fd, server_ip,
 			last_ack, sizeof(last_ack));
@@ -711,7 +723,7 @@ int main(void)
 		{
 			snprintf(switch_status, sizeof(switch_status), "%s", last_ack);
 			rx_count++;
-			snprintf(last_ack, sizeof(last_ack), "Initial status received");
+			snprintf(last_ack, sizeof(last_ack), "ESTADO RECEBIDO");
 		}
 		else
 			snprintf(switch_status, sizeof(switch_status), "%s", last_ack);
@@ -725,7 +737,7 @@ int main(void)
 		if (server_ip == NULL)
 		{
 			clear_app_screens(&settings);
-			draw_app_string(&settings, 10, 10, "SWITCH NAO ENCONTRADO.");
+			draw_app_string(&settings, 10, 10, "SWITCH NÃO ENCONTRADO.");
 			draw_app_string(&settings, 10, 20, "AJUSTE O IP EM padlink.ini.");
 			draw_app_string(&settings, 10, 30, "EX.: 192.168.0.8");
 			gfxFlushBuffers();
@@ -747,7 +759,7 @@ int main(void)
 	}
 	v2_session_ready = begin_v2_session(socket_fd, server_ip);
 	if (v2_session_ready)
-		snprintf(last_ack, sizeof(last_ack), "Protocol V2 active");
+		snprintf(last_ack, sizeof(last_ack), "PROTOCOLO V2 ATIVO");
 
 	clear_app_screens(&settings);
 	// draw_app_string(&settings, 10, 10, "Connecting to %s on port %d...", settings.IPString, settings.port);
@@ -855,7 +867,7 @@ int main(void)
 					&& ack.message_type == PADLINK_V2_ACK_TYPE)
 				{
 					rx_count++;
-					snprintf(last_ack, sizeof(last_ack), "V2 ACK %u result=%u",
+					snprintf(last_ack, sizeof(last_ack), "ACK V2 %u RES=%u",
 						(unsigned int)ack.sequence, (unsigned int)ack.result);
 				}
 				else
@@ -882,7 +894,7 @@ int main(void)
 			snprintf(last_ack, sizeof(last_ack), "ERRO AO RECEBER: %d", errno);
 		else if (receive_result <= 0 && tx_count > 60 && rx_count == 0
 			&& (frame_counter % 60) == 0)
-			snprintf(last_ack, sizeof(last_ack), "No ACK: recvfrom timed out");
+			snprintf(last_ack, sizeof(last_ack), "SEM RESPOSTA DO SWITCH");
 
 		if ((frame_counter++ % 15) == 0)
 		{
