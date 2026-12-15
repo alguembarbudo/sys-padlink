@@ -128,3 +128,13 @@
 - Revisão posterior: corrigida a chamada do renderizador para o framebuffer legado e removida uma regra de dependência de imagens com caminho relativo inválido no sub-build; as imagens são geradas antes da compilação recursiva.
 - Encurtados os textos de instrução do Virtual Pad e localizados os estados do teste de entrada.
 - Os caminhos das miniaturas agora usam a raiz do projeto 3DS nos contextos externo e recursivo do Make; os recortes foram ajustados para preservar as alças e os nomes dos modelos refletem os controles das imagens.
+
+
+## 2026-12-15 — Renderer warning cleanup and mixed-band Wi-Fi
+
+- Changed the 3DS bitmap font storage to `u8`, matching the glyph renderer return type and removing pointer-signedness warnings.
+- Removed an unused renderer color variable.
+- Documented mixed 2.4 GHz/5 GHz operation: the router must bridge the bands and permit client-to-client traffic; configured static-IP unicast can work across routed subnets when UDP port 6000 is allowed in both directions.
+- Automatic discovery remains broadcast-based and is normally limited to the local broadcast domain. Guest/client isolation can still block communication.
+- These changes do not alter protocol v1/v2, STOP TX, or START + SELECT behavior.
+- Rebuild and Azahar validation are pending.
