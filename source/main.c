@@ -13,8 +13,14 @@
 u32						__nx_applet_type = AppletType_None;
 u32						__nx_fs_num_sessions = 1;
 
-// Initialization flag
+// Hiddbg availability is independent from the UDP server.
 bool					init_flag = 0;
+bool					hiddbg_initialized = false;
+bool					work_buffer_attached = false;
+bool					virtual_device_ready = false;
+bool					socket_service_initialized = false;
+static bool				hid_service_initialized = false;
+Result					hiddbg_setup_result = 0;
 
 // Work memory
 u8						*workmem = NULL;
@@ -135,13 +141,14 @@ static void send_packet_v2_ack(u16 sequence, u16 result)
 static void send_switch_status_reply(void)
 {
 	bool attached = false;
-	Result attached_rc;
-	char response[128];
+	Result attached_rc = hiddbg_setup_result;
+	char response[160];
 
-	attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
-		session_id, controller_handle, &attached);
+	if (virtual_device_ready)
+		attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
+			session_id, controller_handle, &attached);
 	snprintf(response, sizeof(response),
-		"PADLINK_STATUS r=%lu i=%lu b=%lu a=%lu n=%lu p=%u at=%u rc=%08X s=%d e=%d ds=%d de=%d",
+		"PADLINK_STATUS r=%lu i=%lu b=%lu a=%lu n=%lu p=%u at=%u wb=%u hd=%u hr=%08X",
 		(unsigned long)udp_datagrams_received,
 		(unsigned long)udp_input_packets_received,
 		(unsigned long)udp_bad_packets_received,
@@ -149,10 +156,9 @@ static void send_switch_status_reply(void)
 		(unsigned long)udp_last_datagram_size,
 		(unsigned int)ntohs(cliaddr.sin_port),
 		attached ? 1U : 0U,
-		(unsigned int)udp_last_apply_result,
-		udp_last_ack_result, udp_last_ack_errno,
-		udp_last_discovery_send, udp_last_discovery_errno);
-	(void)attached_rc;
+		work_buffer_attached ? 1U : 0U,
+		virtual_device_ready ? 1U : 0U,
+		(unsigned int)attached_rc);
 	send_diagnostic_reply(response);
 }
 
@@ -189,6 +195,13 @@ static bool handle_diagnostic_command(const u8 *data, ssize_t size)
 	if (size == (ssize_t)(sizeof("PADLINK_TEST_B") - 1)
 		&& memcmp(data, "PADLINK_TEST_B", sizeof("PADLINK_TEST_B") - 1) == 0)
 	{
+		if (!virtual_device_ready)
+		{
+			snprintf(response, sizeof(response),
+				"PADLINK_TEST_B attached=0 set_rc=NOT_READY");
+			send_diagnostic_reply(response);
+			return true;
+		}
 		attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
 			session_id, controller_handle, &attached);
 		test_state.magic_number = MAGIC_NUMBER;
@@ -252,9 +265,12 @@ void __appInit(void)
 	rc = hidInitialize();
 	if (R_FAILED(rc))
 		diagAbortWithResult(MAKERESULT(Module_Libnx, LibnxError_InitFail_HID));
+	hid_service_initialized = true;
 
 	rc = hiddbgInitialize();
 	hiddbg_init_result = rc;
+	hiddbg_initialized = R_SUCCEEDED(rc);
+	hiddbg_setup_result = rc;
 	if (R_FAILED(rc))
 	{
 		// printf("hiddbgInitialize(): 0x%x\n", rc)
@@ -265,13 +281,12 @@ void __appInit(void)
 		if (workmem)
 			init_flag = 1;
 		else
-		{
-			// printf("workmem alloc failed\n");
-		}
+			hiddbg_setup_result = 1;
 	}
 
 	rc = socketInitialize(&sockInitConf);
 	socket_init_result = rc;
+	socket_service_initialized = R_SUCCEEDED(rc);
 	// Keep the result for the DEBUG SD-card startup report.
 
 #ifdef DEBUG
@@ -285,9 +300,22 @@ void __appInit(void)
 
 void __appExit(void)
 {
-	hidExit();
-	hiddbgExit();
-	socketExit();
+	if (virtual_device_ready)
+	{
+		hiddbgDetachHdlsVirtualDevice(controller_handle);
+		virtual_device_ready = false;
+	}
+	if (work_buffer_attached)
+	{
+		hiddbgReleaseHdlsWorkBuffer(session_id);
+		work_buffer_attached = false;
+	}
+	if (hiddbg_initialized)
+		hiddbgExit();
+	if (hid_service_initialized)
+		hidExit();
+	if (socket_service_initialized)
+		socketExit();
 
 #ifdef DEBUG
 	fsdevUnmountAll();
@@ -295,6 +323,7 @@ void __appExit(void)
 #endif
 
 	free(workmem);
+	workmem = NULL;
 	init_flag = 0;
 }
 
@@ -311,25 +340,15 @@ int main(int argc, char *argv[])
 		fprintf(arq, "socketInitialize=0x%08X\n", (unsigned int)socket_init_result);
 		fprintf(arq, "fsInitialize=0x%08X sdmcMount=0x%08X\n",
 			(unsigned int)debug_fs_init_result, (unsigned int)debug_sd_mount_result);
-		fprintf(arq, "init_flag=%u workmem=%s\n",
-			(unsigned int)init_flag, workmem != NULL ? "allocated" : "NULL");
+		fprintf(arq, "init_flag=%u workmem=%s hiddbg=%u socket=%u\n",
+			(unsigned int)init_flag, workmem != NULL ? "allocated" : "NULL",
+			hiddbg_initialized ? 1U : 0U,
+			socket_service_initialized ? 1U : 0U);
 		fflush(arq);
 	}
 #endif
 
-	if (init_flag == 0)
-	{
-#ifdef DEBUG
-		if (arq != NULL)
-		{
-			fprintf(arq, "ABORT: init_flag is zero; hiddbg init or workmem allocation failed.\n");
-			fclose(arq);
-			arq = NULL;
-		}
-#endif
-		return (1);
-	}
-
+	/* Start UDP diagnostics even when Hiddbg/work-buffer setup failed. */
 	init_result = init_all();
 	if (init_result != 0)
 	{
@@ -353,7 +372,7 @@ int main(int argc, char *argv[])
 	}
 #endif
 
-	while (appletMainLoop())
+	while (1)
 	{
 		ssize_t			n;
 		u8				receive_buffer[64];
