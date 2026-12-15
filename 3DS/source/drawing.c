@@ -12,7 +12,7 @@
 #include "steam_bgr.h"
 #include "retro_bgr.h"
 
-static const char fonts[] = { //Fonte 8x8 1BPP
+static const u8 fonts[] = { //Fonte 8x8 1BPP
 	0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 //tile:0
 	, 0x18, 0x18, 0x18, 0x18, 0x18, 0x0, 0x18, 0x0 //tile:1
 	, 0x6c, 0x6c, 0x6c, 0x0, 0x0, 0x0, 0x0, 0x0 //tile:2
@@ -362,7 +362,6 @@ void drawControllerScreen(gfxScreen_t screen, int x, int y,
 	u8 skin, u8 profile)
 {
 	padlink_color_t shell, edge, detail, button, face_a, face_b, face_x, face_y;
-	padlink_color_t dark = { 17, 19, 24 };
 	padlink_color_t accent = { 230, 0, 18 };
 	padlink_color_t red = { 232, 48, 58 };
 	padlink_color_t green = { 65, 190, 110 };
