@@ -198,9 +198,9 @@ static void draw_virtual_pad_ui(const padlink_settings_t *settings,
     }
 
     app_draw_text(GFX_BOTTOM, 105, 82, &palette->muted, palette,
-        "TOQUE NOS BOTOES");
+        "TOQUE NOS BOTÕES");
     app_draw_text(GFX_BOTTOM, 81, 166, &palette->muted, palette,
-        "SEGURE PARA PRESSIONAR");
+        "SEGURE PARA USAR");
     app_draw_text(GFX_BOTTOM, 43, 211, &palette->muted, palette,
         "UM TOQUE POR VEZ");
 }
@@ -250,7 +250,7 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 			|| strstr(switch_status, "TIMEOUT") != NULL))
 		snprintf(switch_line, sizeof(switch_line), "SEM RESPOSTA");
 	else if (switch_status != NULL && strstr(switch_status, "INVALID SWITCH IP") != NULL)
-		snprintf(switch_line, sizeof(switch_line), "IP DO SWITCH INVALIDO");
+		snprintf(switch_line, sizeof(switch_line), "IP DO SWITCH INVÁLIDO");
 	else if (switch_status != NULL && strstr(switch_status, "SEND ERROR") != NULL)
 		snprintf(switch_line, sizeof(switch_line), "ERRO AO CONSULTAR");
 	else if (switch_status != NULL && strstr(switch_status, "POLL ERROR") != NULL)
@@ -278,7 +278,7 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 		snprintf(lcd_line, sizeof(lcd_line), "LCD %02lX",
 			(unsigned long)brightness_raw);
 	else
-		snprintf(lcd_line, sizeof(lcd_line), "LCD N/A");
+		snprintf(lcd_line, sizeof(lcd_line), "LCD N/D");
 
 	if (app_screen_selected(settings, GFX_TOP))
 	{
@@ -299,7 +299,7 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 		app_draw_text_fit(GFX_TOP, 18, 187, 210, &palette->muted, palette,
 			"PERFIL: %s", profile_names[profile]);
 		app_draw_text_fit(GFX_TOP, 18, 200, 210, &palette->muted, palette,
-			"BOTÕES: %s", settings->custom_mapping ? "PERSONAL." : "PADRAO");
+			"BOTÕES: %s", settings->custom_mapping ? "PERSONAL." : "PADRÃO");
 
 		app_draw_panel(GFX_TOP, 248, 31, 144, 178,
 			"CONEXÃO", palette);
@@ -633,8 +633,8 @@ int main(void)
 	discovery_ok = false;
 	v2_session_ready = false;
 	stop_requested = false;
-	snprintf(last_ack, sizeof(last_ack), "Waiting for input ACK");
-	snprintf(switch_status, sizeof(switch_status), "STATUS: NOT QUERIED");
+	snprintf(last_ack, sizeof(last_ack), "AGUARDANDO ACK");
+	snprintf(switch_status, sizeof(switch_status), "STATUS: NÃO CONSULTADO");
 
 	// Show the setup menu before each transmission session.
 	padlink_settings_load(&settings);
@@ -752,7 +752,7 @@ int main(void)
 		{
 			snprintf(switch_status, sizeof(switch_status), "%s", last_ack);
 			rx_count++;
-			snprintf(last_ack, sizeof(last_ack), "Initial status received");
+			snprintf(last_ack, sizeof(last_ack), "ESTADO RECEBIDO");
 		}
 		else
 			snprintf(switch_status, sizeof(switch_status), "%s", last_ack);
