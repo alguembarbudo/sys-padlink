@@ -455,8 +455,8 @@ int main(void)
 	soc_initialized = 1;
 
 	draw_app_notice(&settings, "NETWORK", "Waiting for Wi-Fi",
-		"Connect the Switch and 3DS to the same network.",
-		"Make sure wireless communication is enabled.",
+		"2.4 GHz and 5 GHz can work together.",
+		"Both devices must reach each other.",
 		"START + SELECT: EXIT", false);
 	while (aptMainLoop()) /* Wait for WiFi; break when WiFiStatus is truthy */
 	{
