@@ -18,7 +18,7 @@
 
 static const char *profile_names[] =
 {
-	"PADRAO", "TROCA A/B", "TROCA X/Y"
+	"PADRÃO", "TROCA A/B", "TROCA X/Y"
 };
 
 static const char *skin_names[PADLINK_CONTROLLER_SKIN_COUNT] =
@@ -307,11 +307,11 @@ static void draw_dashboard(const padlink_settings_t *settings,
 	draw_text_color_fit(screen, 18, 187, 210, &palette->muted, palette,
 		"PERFIL: %s", profile_names[settings->profile]);
 	draw_text_color_fit(screen, 18, 200, 210, &palette->muted, palette,
-		"BOTOES: %s", settings->custom_mapping ? "PERSONAL." : "PADRAO");
+		"BOTÕES: %s", settings->custom_mapping ? "PERSONAL." : "PADRAO");
 
-	draw_panel(settings, screen, 250, 31, 142, 177, "CONEXAO");
+	draw_panel(settings, screen, 250, 31, 142, 177, "CONEXÃO");
 	draw_text_color(screen, 264, 65, &palette->positive, palette,
-		"NAO INICIADA");
+		"NÃO INICIADA");
 	draw_text_color(screen, 264, 83, &palette->muted, palette,
 		"PRONTA P/ CONECTAR");
 	drawBoxScreen(screen, 263, 105, 116, 1,
@@ -368,7 +368,7 @@ static void draw_main_menu(const padlink_settings_t *settings, int selected)
 	clear_theme_screen(settings, GFX_BOTTOM);
 	drawBoxScreen(GFX_BOTTOM, 0, 0, 320, 4,
 		palette->accent.r, palette->accent.g, palette->accent.b);
-	draw_text(settings, GFX_BOTTOM, 9, 9, "CONFIGURACOES");
+	draw_text(settings, GFX_BOTTOM, 9, 9, "CONFIGURAÇÕES");
 	draw_text_color(GFX_BOTTOM, 236, 9, &palette->muted, palette, "PADLINK");
 
 	drawBoxScreen(GFX_BOTTOM, 8, 31, 304, 26,
@@ -392,7 +392,7 @@ static void draw_main_menu(const padlink_settings_t *settings, int selected)
 	snprintf(sensitivity, sizeof(sensitivity), "%u%%", (unsigned int)settings->analog_sensitivity);
 	snprintf(display, sizeof(display), "%s", display_names[settings->menu_display]);
 	snprintf(blackout, sizeof(blackout), "%s",
-		settings->blackout_unused ? "SIM" : "NAO");
+		settings->blackout_unused ? "SIM" : "NÃO");
 	snprintf(theme, sizeof(theme), "%s", padlink_theme_name(settings->theme));
 
 	draw_card(settings, 1, selected, "PERFIL", profile);
@@ -401,8 +401,8 @@ static void draw_main_menu(const padlink_settings_t *settings, int selected)
 	draw_card(settings, 4, selected, "ENTRADA DIR.", touch);
 	draw_card(settings, 5, selected, "TELA DO MENU", display);
 	draw_card(settings, 6, selected, "OCULTAR TELA", blackout);
-	draw_card(settings, 7, selected, "THEME", theme);
-	draw_card(settings, 8, selected, "TESTE DE INPUT", "ABRIR TESTE");
+	draw_card(settings, 7, selected, "TEMA", theme);
+	draw_card(settings, 8, selected, "TESTE DE ENTRADA", "ABRIR TESTE");
 	draw_card(settings, 9, selected, "SALVAR AJUSTES", "SALVAR NO SD");
 	draw_card(settings, 10, selected, "ZONA MORTA", deadzone);
 	draw_card(settings, 11, selected, "SENSIBILIDADE", sensitivity);
@@ -465,7 +465,7 @@ static void draw_input_test(const padlink_settings_t *settings)
 	draw_text(settings, GFX_BOTTOM, 9, 9, "TESTE DE ENTRADA");
 	draw_text_color_fit(GFX_BOTTOM, 9, 39, 302, &palette->muted, palette,
 		"BOTOES  A:%s B:%s X:%s Y:%s",
-		(keys & KEY_A) ? "ON" : "--", (keys & KEY_B) ? "ON" : "--",
+		(keys & KEY_A) ? "SIM" : "--", (keys & KEY_B) ? "ON" : "--",
 		(keys & KEY_X) ? "ON" : "--", (keys & KEY_Y) ? "ON" : "--");
 	draw_text_color(GFX_BOTTOM, 9, 61, &palette->muted, palette,
 		"OMBROS  L:%s R:%s",
@@ -477,7 +477,7 @@ static void draw_input_test(const padlink_settings_t *settings)
 		"D-PAD  C:%s B:%s E:%s D:%s",
 		(keys & KEY_DUP) ? "ON" : "--", (keys & KEY_DDOWN) ? "ON" : "--",
 		(keys & KEY_DLEFT) ? "ON" : "--", (keys & KEY_DRIGHT) ? "ON" : "--");
-	snprintf(line, sizeof(line), "ANALOGICO: %d / %d", circle.dx, circle.dy);
+	snprintf(line, sizeof(line), "ANALÓGICO: %d / %d", circle.dx, circle.dy);
 	draw_text(settings, GFX_BOTTOM, 9, 135, "%s", line);
 	if (keys & KEY_TOUCH)
 		snprintf(line, sizeof(line), "TOQUE: %u / %u", touch.px, touch.py);
