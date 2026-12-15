@@ -103,3 +103,12 @@
 - Added explicit startup result logging for SM, socket, SetSys, HID, and Hiddbg.
 - Build the diagnostic NSP with \`DEFINES=-DDEBUG\` to write \`sdmc:/sys-padlink-debug.log\`.
 - Functional Switch/Azahar validation remains pending; no runtime success is claimed.
+
+
+## 2026-12-15 — Global START + SELECT exit shortcut
+
+- Fixed the setup menu so START + SELECT is checked with `hidKeysHeld()` on every menu frame, including the main menu, button mapping, and input-test screens.
+- Save current settings before returning the menu's exit result.
+- Replaced the dashboard footer hint with an always-visible START + SELECT exit instruction.
+- The existing transmission-loop shortcut and STOP TX behavior are unchanged.
+- Runtime validation on Azahar is pending.
