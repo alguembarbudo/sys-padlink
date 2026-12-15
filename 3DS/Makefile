@@ -39,8 +39,8 @@ INCLUDES	:=	include
 GRAPHICS	:=	gfx
 GFXBUILD	:=	$(BUILD)
 
-# Small BGR8 photos are generated from the checked-in controller contact sheet.
-# The Python helper uses only the standard library (no Pillow/ImageMagick).
+# Transparent BGRA8 controller art is generated from the checked-in contact sheet
+# plus a compact rasterized Switch Pro illustration. No Pillow/ImageMagick required.
 PYTHON		?=	python3
 BGRAFILES	:=	switchpro.bgra joycon.bgra dualsense.bgra xbox.bgra steam.bgra retro.bgra joycon_left.bgra joycon_right.bgra
 
