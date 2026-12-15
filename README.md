@@ -34,11 +34,19 @@ The 3DS Makefile builds `padlink.3dsx` (and `padlink.smdh` metadata).
 
 ## Usage
 
-1. Make sure the Switch and 3DS are connected to the same local Wi-Fi network.
+1. Connect the Switch and 3DS to the same local network. They do not need to use the same Wi-Fi band: the 3DS uses 2.4 GHz, while the Switch can use either 2.4 or 5 GHz.
 2. Boot the Switch with the sysmodule installed and enabled.
 3. Launch `padlink.3dsx` on the Nintendo 3DS.
 4. The 3DS client broadcasts a discovery request and uses the Switch's response to determine its IPv4 address.
 5. If automatic discovery does not find the Switch, create `sdmc:/3ds/padlink.ini` on the 3DS SD card. Put the Switch IPv4 address on the first line of this file. The client uses this address as a fallback.
+
+### Wi-Fi bands and network separation
+
+- A 2.4 GHz connection on the 3DS and a 5 GHz connection on the Switch work together when the router bridges both bands to the same local network and allows devices to communicate.
+- Automatic discovery uses UDP broadcast. It normally works only inside the same local broadcast network (typically the same subnet/VLAN).
+- If the router places the two bands in different routed subnets or VLANs, enter the Switch's IPv4 address in `sdmc:/3ds/padlink.ini`. The router must allow routed UDP traffic on port `6000` between the two devices and permit the reply traffic back to the 3DS.
+- Guest Wi-Fi, AP/client isolation, or firewall rules that block communication between wireless clients can prevent PadLink from working, even when both devices have internet access.
+- No internet access or port forwarding is required; this is communication within your local network.
 
 The client opens a native setup menu on the 3DS before initialising the network service. Use the D-Pad to move, A to confirm, and B to return from the button editor.
 
