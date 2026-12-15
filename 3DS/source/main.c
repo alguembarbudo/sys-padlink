@@ -67,26 +67,6 @@ static void clear_app_screens(const padlink_settings_t *settings)
 	}
 }
 
-static void draw_app_string(const padlink_settings_t *settings,
-	int x, int y, const char *format, ...)
-{
-	gfxScreen_t screens[2] = { GFX_TOP, GFX_BOTTOM };
-	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
-	char line[192];
-	va_list args;
-	int i;
-
-	va_start(args, format);
-	vsnprintf(line, sizeof(line), format, args);
-	va_end(args);
-	for (i = 0; i < 2; i++)
-		if (app_screen_selected(settings, screens[i]))
-			drawStringScreenColor(screens[i], x, y,
-				palette->text.r, palette->text.g, palette->text.b,
-				palette->shadow.r, palette->shadow.g, palette->shadow.b,
-				"%s", line);
-}
-
 static char *readSettings(void)
 {
 	FILE		*file;
@@ -242,6 +222,54 @@ static void draw_status_card(const padlink_settings_t *settings,
 		palette->accent.r, palette->accent.g, palette->accent.b);
 }
 
+static void draw_app_notice(const padlink_settings_t *settings,
+	const char *section, const char *title, const char *line1,
+	const char *line2, const char *footer, bool warning)
+{
+	gfxScreen_t screens[2] = { GFX_TOP, GFX_BOTTOM };
+	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
+	const padlink_color_t *status_color = warning
+		? &palette->accent : &palette->info;
+	int i;
+
+	clear_app_screens(settings);
+	for (i = 0; i < 2; i++)
+	{
+		u16 width;
+
+		if (!app_screen_selected(settings, screens[i]))
+			continue ;
+		width = app_logical_width(screens[i]);
+		clearScreenColorOn(screens[i], palette->background.r,
+			palette->background.g, palette->background.b);
+		drawBoxScreen(screens[i], 5, 5, width - 10, 27,
+			palette->header.r, palette->header.g, palette->header.b);
+		drawBoxScreen(screens[i], 5, 5, 4, 27,
+			palette->accent.r, palette->accent.g, palette->accent.b);
+		draw_status_text(settings, screens[i], 15, 14,
+			&palette->selected_text, "SYS-PADLINK");
+		draw_status_card(settings, screens[i], 13, 48, width - 26, 139);
+		drawBoxScreen(screens[i], 23, 61, 3, 13,
+			status_color->r, status_color->g, status_color->b);
+		draw_status_text(settings, screens[i], 33, 63,
+			status_color, "%s", section);
+		draw_status_text(settings, screens[i], 24, 89,
+			&palette->text, "%s", title);
+		draw_status_text(settings, screens[i], 24, 119,
+			&palette->muted, "%s", line1);
+		draw_status_text(settings, screens[i], 24, 138,
+			&palette->muted, "%s", line2);
+		drawBoxScreen(screens[i], 23, 164, width - 46, 1,
+			palette->border.r, palette->border.g, palette->border.b);
+		draw_status_text(settings, screens[i], 24, 176,
+			&palette->text, "%s", footer);
+		draw_status_text(settings, screens[i], 12, 218,
+			&palette->muted, "NINTENDO 3DS  /  CONTROLLER CLIENT");
+	}
+	gfxFlushBuffers();
+	gfxSwapBuffers();
+}
+
 static void draw_connection_overview(const padlink_settings_t *settings,
 	gfxScreen_t screen, const char *server_ip, u32 tx_count, u32 rx_count,
 	bool discovery_ok, bool status_probe_ok, const char *last_ack)
@@ -386,10 +414,9 @@ int main(void)
 	gfxSetDoubleBuffering(GFX_TOP, true);
 	gfxSetDoubleBuffering(GFX_BOTTOM, true);
 
-	clear_app_screens(&settings);
-	draw_app_string(&settings, 10, 10, "Initialising FS...");
-	gfxFlushBuffers();
-	gfxSwapBuffers();
+	draw_app_notice(&settings, "STARTUP", "Preparing Sys-PadLink",
+		"Initialising storage and saved preferences.",
+		"The controller menu will open next.", "PLEASE WAIT", false);
 
 	fsInit();
 	fs_initialized = 1;
@@ -401,10 +428,10 @@ int main(void)
 		goto exit;
 	padlink_settings_save(&settings);
 
-	clear_app_screens(&settings);
-	draw_app_string(&settings, 10, 10, "Initialising SOC...");
-	gfxFlushBuffers();
-	gfxSwapBuffers();
+	draw_app_notice(&settings, "NETWORK", "Starting network service",
+		"Preparing the 3DS wireless connection.",
+		"Switch and 3DS must share a Wi-Fi network.",
+		"PLEASE WAIT", false);
 
 	// Initialise SOC only after the user confirms the selected profile.
 	soc_buffer = (u32 *)memalign(0x1000, 0x100000);
@@ -412,16 +439,19 @@ int main(void)
 	{
 		free(soc_buffer);
 		soc_buffer = NULL;
-		clear_app_screens(&settings);
-		draw_app_string(&settings, 10, 10, "SOC initialisation failed.");
-		draw_app_string(&settings, 10, 30, "Press START + SELECT to exit.");
-		gfxFlushBuffers();
-		gfxSwapBuffers();
+		draw_app_notice(&settings, "ERROR", "Network service unavailable",
+			"The 3DS network service could not start.",
+			"Restart the application and try again.",
+			"RETURNING TO HOME MENU", true);
 		svcSleepThread(2000000000LL);
 		goto exit;
 	}
 	soc_initialized = 1;
 
+	draw_app_notice(&settings, "NETWORK", "Waiting for Wi-Fi",
+		"Connect the Switch and 3DS to the same network.",
+		"Make sure wireless communication is enabled.",
+		"START + SELECT: EXIT", false);
 	while (aptMainLoop()) /* Wait for WiFi; break when WiFiStatus is truthy */
 	{
 		u32 wifiStatus = 0;
@@ -430,12 +460,6 @@ int main(void)
 			break;
 
 		hidScanInput();
-		clear_app_screens(&settings);
-		draw_app_string(&settings, 10, 10, "Waiting for WiFi connection...");
-		draw_app_string(&settings, 10, 20, "Ensure you are in range of an access point,");
-		draw_app_string(&settings, 10, 30, "and that wireless communications are enabled.");
-		draw_app_string(&settings, 10, 50, "You can alternatively press Start and Select to exit.");
-
 		u32 keys = hidKeysHeld();
 		if ((keys & KEY_START) && (keys & KEY_SELECT))
 			goto exit;
@@ -445,20 +469,15 @@ int main(void)
 		gfxSwapBuffers();
 	}
 
-	clear_app_screens(&settings);
-	draw_app_string(&settings, 10, 10, "Reading settings...");
-	gfxFlushBuffers();
-	gfxSwapBuffers();
-
 	socket_fd = open_socket(PORT);
 	if (socket_fd < 0)
 	{
-		clear_app_screens(&settings);
-		draw_app_string(&settings, 10, 10, "Could not bind UDP port %d.", PORT);
-		draw_app_string(&settings, 10, 30, "Error: %d", errno);
-		draw_app_string(&settings, 10, 50, "Press START + SELECT to exit.");
-		gfxFlushBuffers();
-		gfxSwapBuffers();
+		char error_line[64];
+
+		snprintf(error_line, sizeof(error_line), "System error code: %d", errno);
+		draw_app_notice(&settings, "ERROR", "Could not open controller link",
+			"Sys-PadLink could not reserve its local UDP port.",
+			error_line, "RETURNING TO HOME MENU", true);
 		svcSleepThread(2000000000LL);
 		goto exit;
 	}
@@ -471,12 +490,10 @@ int main(void)
 
 	if (server_ip == NULL)
 	{
-		clear_app_screens(&settings);
-		draw_app_string(&settings, 10, 10, "No valid Switch IPv4 address.");
-		draw_app_string(&settings, 10, 20, "Check sdmc:/3ds/padlink.ini.");
-		draw_app_string(&settings, 10, 30, "Use one IPv4 address, e.g. 192.168.0.8.");
-		gfxFlushBuffers();
-		gfxSwapBuffers();
+		draw_app_notice(&settings, "SWITCH", "Switch address not found",
+			"Automatic discovery did not find a Switch.",
+			"Check sdmc:/3ds/padlink.ini for its IPv4 address.",
+			"RETURNING TO HOME MENU", true);
 		svcSleepThread(3000000000LL);
 		goto exit;
 	}
@@ -490,19 +507,11 @@ int main(void)
 		snprintf(last_ack, sizeof(last_ack), "Initial status received");
 	}
 
-	clear_app_screens(&settings);
-	// draw_app_string(&settings, 10, 10, "Connecting to %s on port %d...", settings.IPString, settings.port);
-	gfxFlushBuffers();
-	gfxSwapBuffers();
-
-	// Keep the UDP socket bound across discovery and controller packets.
-	clear_app_screens(&settings);
-	draw_app_string(&settings, 10, 10, "PADLINK / AZAHAR CLIENT");
-	draw_app_string(&settings, 10, 30, "Switch: %s", server_ip);
-	draw_app_string(&settings, 10, 50, "Waiting for input...");
-	draw_app_string(&settings, 10, 70, "START + SELECT: exit");
-	gfxFlushBuffers();
-	gfxSwapBuffers();
+	/* Keep the UDP socket bound across discovery and controller packets. */
+	draw_app_notice(&settings, "SWITCH FOUND", "Preparing controller input",
+		"Switch address:", server_ip,
+		status_probe_ok ? "Initial status received" : "Waiting for Switch status",
+		false);
 
 	// Sleep for 2 seconds
 	// svcSleepThread(2000000000LL);
