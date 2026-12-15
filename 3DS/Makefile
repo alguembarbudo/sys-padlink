@@ -179,9 +179,6 @@ $(IMAGE_STAMP): ../reference/incoming/gemini.png tools/prepare_controller_images
 	@$(PYTHON) tools/prepare_controller_images.py --input ../reference/incoming/gemini.png --output $(BGRDIR)
 	@touch $@
 
-$(BGRFILES): $(IMAGE_STAMP)
-	@test -s "$(BGRDIR)/$@" || { echo "Missing generated controller image: $(BGRDIR)/$@"; exit 1; }
-
 $(BUILD):
 	@mkdir -p $@
 
