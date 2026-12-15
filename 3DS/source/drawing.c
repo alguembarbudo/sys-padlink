@@ -6,6 +6,11 @@
 
 #include "drawing.h"
 #include "theme.h"
+#include "joycon_bgr.h"
+#include "dualsense_bgr.h"
+#include "xbox_bgr.h"
+#include "steam_bgr.h"
+#include "retro_bgr.h"
 
 static const char fonts[] = { //Fonte 8x8 1BPP
 	0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 //tile:0
@@ -280,94 +285,118 @@ static void draw_ui_face_button(gfxScreen_t screen, int cx, int cy,
 	draw_ui_disc(screen, cx, cy, radius - 3, inner->r, inner->g, inner->b);
 }
 
+
+#define PADLINK_CONTROLLER_THUMB_WIDTH  160
+#define PADLINK_CONTROLLER_THUMB_HEIGHT 112
+
+static void draw_controller_photo(gfxScreen_t screen, int x, int y,
+	const u8 *image_bgr)
+{
+	u16 fb_width = 0;
+	u16 fb_height = 0;
+	u8 *fb = get_screen_framebuffer(screen, &fb_width, &fb_height);
+	int px;
+	int py;
+
+	if (fb == NULL || image_bgr == NULL)
+		return ;
+
+	/* A restrained frame keeps the generated product photo inside the card. */
+	drawBoxScreen(screen, x - 3, y - 3,
+		PADLINK_CONTROLLER_THUMB_WIDTH + 6,
+		PADLINK_CONTROLLER_THUMB_HEIGHT + 6, 76, 84, 98);
+	drawBoxScreen(screen, x - 1, y - 1,
+		PADLINK_CONTROLLER_THUMB_WIDTH + 2,
+		PADLINK_CONTROLLER_THUMB_HEIGHT + 2, 218, 222, 228);
+
+	/*
+	 * The software framebuffer is BGR8 and column-major. Copy the prepared
+	 * BGR8 thumbnail directly, clipping to the active LCD dimensions.
+	 */
+	for (px = 0; px < PADLINK_CONTROLLER_THUMB_WIDTH; px++)
+	{
+		int screen_x = x + px;
+		if (screen_x < 0 || screen_x >= fb_height)
+			continue ;
+		for (py = 0; py < PADLINK_CONTROLLER_THUMB_HEIGHT; py++)
+		{
+			int screen_y = y + py;
+			u32 dst_offset;
+			u32 src_offset;
+
+			if (screen_y < 0 || screen_y >= fb_width)
+				continue ;
+			dst_offset = ((u32)screen_x * fb_width
+				+ (fb_width - 1 - (u32)screen_y)) * 3;
+			src_offset = ((u32)py * PADLINK_CONTROLLER_THUMB_WIDTH
+				+ (u32)px) * 3;
+			fb[dst_offset] = image_bgr[src_offset];
+			fb[dst_offset + 1] = image_bgr[src_offset + 1];
+			fb[dst_offset + 2] = image_bgr[src_offset + 2];
+		}
+	}
+
+	/* Small accent edge also indicates the currently selected controller. */
+	drawBoxScreen(screen, x - 3, y - 3,
+		PADLINK_CONTROLLER_THUMB_WIDTH + 6, 2, 230, 0, 18);
+}
+
+static const u8 *controller_photo_for_skin(u8 skin)
+{
+	static const u8 *const photos[PADLINK_CONTROLLER_SKIN_COUNT] =
+	{
+		NULL,
+		joycon_bgr,
+		dualsense_bgr,
+		xbox_bgr,
+		steam_bgr,
+		retro_bgr
+	};
+
+	if (skin >= PADLINK_CONTROLLER_SKIN_COUNT)
+		return NULL;
+	return photos[skin];
+}
+
 void drawControllerScreen(gfxScreen_t screen, int x, int y,
 	u8 skin, u8 profile)
 {
 	padlink_color_t shell, edge, detail, button, face_a, face_b, face_x, face_y;
 	padlink_color_t dark = { 17, 19, 24 };
-		padlink_color_t accent = { 230, 0, 18 };
+	padlink_color_t accent = { 230, 0, 18 };
 	padlink_color_t cyan = { 34, 177, 220 };
 	padlink_color_t red = { 232, 48, 58 };
 	padlink_color_t green = { 65, 190, 110 };
 	padlink_color_t yellow = { 236, 190, 48 };
 	padlink_color_t blue = { 65, 130, 220 };
 	padlink_color_t grey = { 92, 100, 112 };
+	const u8 *photo;
 	int ax, ay, bx, by, xx, xy, yx, yy;
 
 	if (skin >= PADLINK_CONTROLLER_SKIN_COUNT)
 		skin = 0;
+
+	/*
+	 * Use the repository's real controller photos for the five matching
+	 * models. The Switch Pro silhouette remains the native vector fallback.
+	 */
+	photo = controller_photo_for_skin(skin);
+	if (photo != NULL)
+	{
+		draw_controller_photo(screen, x, y, photo);
+		if (profile == 1)
+			drawBoxScreen(screen, x - 3, y + 111, 160, 2, 57, 211, 163);
+		else if (profile == 2)
+			drawBoxScreen(screen, x - 3, y + 111, 160, 2, 66, 170, 232);
+		return ;
+	}
+
 	shell = (padlink_color_t){ 43, 47, 56 };
 	edge = (padlink_color_t){ 91, 99, 112 };
 	detail = (padlink_color_t){ 22, 25, 31 };
 	button = (padlink_color_t){ 120, 127, 139 };
 	face_a = face_b = face_x = face_y = button;
-	if (skin == 1)
-	{
-		/* Joy-Con pair: cyan left rail and red right rail. */
-		draw_ui_disc(screen, x + 43, y + 49, 26, edge.r, edge.g, edge.b);
-		drawBoxScreen(screen, x + 17, y + 15, 52, 68,
-			cyan.r, cyan.g, cyan.b);
-		draw_ui_disc(screen, x + 43, y + 15, 26, cyan.r, cyan.g, cyan.b);
-		draw_ui_disc(screen, x + 43, y + 83, 26, cyan.r, cyan.g, cyan.b);
-		draw_ui_disc(screen, x + 147, y + 49, 26, edge.r, edge.g, edge.b);
-		drawBoxScreen(screen, x + 121, y + 15, 52, 68,
-			red.r, red.g, red.b);
-		draw_ui_disc(screen, x + 147, y + 15, 26, red.r, red.g, red.b);
-		draw_ui_disc(screen, x + 147, y + 83, 26, red.r, red.g, red.b);
-		draw_ui_disc(screen, x + 43, y + 37, 10, dark.r, dark.g, dark.b);
-		draw_ui_disc(screen, x + 43, y + 37, 6, grey.r, grey.g, grey.b);
-		drawBoxScreen(screen, x + 31, y + 59, 24, 6, dark.r, dark.g, dark.b);
-		drawBoxScreen(screen, x + 40, y + 50, 6, 24, dark.r, dark.g, dark.b);
-		draw_ui_disc(screen, x + 147, y + 34, 5, dark.r, dark.g, dark.b);
-		draw_ui_disc(screen, x + 162, y + 49, 5, dark.r, dark.g, dark.b);
-		draw_ui_disc(screen, x + 147, y + 64, 5, dark.r, dark.g, dark.b);
-		draw_ui_disc(screen, x + 132, y + 49, 5, dark.r, dark.g, dark.b);
-		drawBoxScreen(screen, x + 71, y + 43, 48, 16,
-			dark.r, dark.g, dark.b);
-		drawBoxScreen(screen, x + 80, y + 47, 30, 8,
-			grey.r, grey.g, grey.b);
-		return ;
-	}
-	if (skin == 2)
-	{
-		shell = (padlink_color_t){ 220, 224, 232 };
-		edge = (padlink_color_t){ 248, 250, 255 };
-		detail = (padlink_color_t){ 80, 92, 113 };
-		button = (padlink_color_t){ 173, 183, 199 };
-		face_a = face_b = face_x = face_y = (padlink_color_t){ 206, 213, 225 };
-	}
-	else if (skin == 3)
-	{
-		face_a = green;
-		face_b = red;
-		face_x = blue;
-		face_y = yellow;
-	}
-	else if (skin == 4)
-	{
-		/* Steam-style dark shell and twin central trackpads. */
-		shell = (padlink_color_t){ 38, 43, 50 };
-		edge = (padlink_color_t){ 96, 104, 116 };
-		detail = (padlink_color_t){ 15, 18, 23 };
-		button = (padlink_color_t){ 105, 114, 128 };
-		face_a = (padlink_color_t){ 70, 174, 135 };
-		face_b = (padlink_color_t){ 91, 144, 205 };
-		face_x = (padlink_color_t){ 91, 144, 205 };
-		face_y = (padlink_color_t){ 70, 174, 135 };
-	}
-	else if (skin == 5)
-	{
-		/* Retro pad: light silver shell and four bright face buttons. */
-		shell = (padlink_color_t){ 166, 169, 175 };
-		edge = (padlink_color_t){ 210, 213, 218 };
-		detail = (padlink_color_t){ 58, 62, 70 };
-		button = (padlink_color_t){ 79, 85, 94 };
-		face_a = red;
-		face_b = yellow;
-		face_x = blue;
-		face_y = green;
-	}
-	/* Outer silhouette and handles. */
+	/* Switch Pro: original compact vector rendering. */
 	draw_ui_disc(screen, x + 43, y + 57, 34, edge.r, edge.g, edge.b);
 	draw_ui_disc(screen, x + 147, y + 57, 34, edge.r, edge.g, edge.b);
 	drawBoxScreen(screen, x + 43, y + 16, 104, 74,
@@ -378,7 +407,6 @@ void drawControllerScreen(gfxScreen_t screen, int x, int y,
 		shell.r, shell.g, shell.b);
 	drawBoxScreen(screen, x + 29, y + 29, 132, 42,
 		shell.r, shell.g, shell.b);
-	/* Shoulder buttons and central system buttons. */
 	drawBoxScreen(screen, x + 25, y + 12, 44, 8,
 		detail.r, detail.g, detail.b);
 	drawBoxScreen(screen, x + 121, y + 12, 44, 8,
@@ -387,7 +415,6 @@ void drawControllerScreen(gfxScreen_t screen, int x, int y,
 		detail.r, detail.g, detail.b);
 	drawBoxScreen(screen, x + 88, y + 36, 12, 3,
 		detail.r, detail.g, detail.b);
-	/* D-pad. */
 	drawBoxScreen(screen, x + 28, y + 46, 29, 9,
 		detail.r, detail.g, detail.b);
 	drawBoxScreen(screen, x + 38, y + 36, 9, 29,
@@ -396,7 +423,6 @@ void drawControllerScreen(gfxScreen_t screen, int x, int y,
 		button.r, button.g, button.b);
 	drawBoxScreen(screen, x + 41, y + 39, 3, 23,
 		button.r, button.g, button.b);
-	/* Analogue sticks. */
 	draw_ui_disc(screen, x + 68, y + 38, 14,
 		detail.r, detail.g, detail.b);
 	draw_ui_disc(screen, x + 68, y + 38, 9,
@@ -405,7 +431,18 @@ void drawControllerScreen(gfxScreen_t screen, int x, int y,
 		detail.r, detail.g, detail.b);
 	draw_ui_disc(screen, x + 116, y + 59, 9,
 		button.r, button.g, button.b);
+
 	/* Face buttons: X top, A right, B bottom, Y left. */
+	if (profile == 1)
+	{
+		face_a = green;
+		face_b = red;
+	}
+	else if (profile == 2)
+	{
+		face_x = blue;
+		face_y = yellow;
+	}
 	ax = x + 151; ay = y + 42;
 	bx = x + 137; by = y + 56;
 	xx = x + 137; xy = y + 28;
@@ -418,19 +455,6 @@ void drawControllerScreen(gfxScreen_t screen, int x, int y,
 		profile == 1, &accent);
 	draw_ui_face_button(screen, yx, yy, 8, &detail, &face_y,
 		profile == 2, &accent);
-	/* Additional trackpad hints on the Steam-style visual shell. */
-	if (skin == 4)
-	{
-		draw_ui_disc(screen, x + 94, y + 36, 7,
-			detail.r, detail.g, detail.b);
-		draw_ui_disc(screen, x + 94, y + 36, 4,
-			button.r, button.g, button.b);
-		draw_ui_disc(screen, x + 94, y + 60, 7,
-			detail.r, detail.g, detail.b);
-		draw_ui_disc(screen, x + 94, y + 60, 4,
-			button.r, button.g, button.b);
-	}
-	/* + and - indicators. */
 	drawBoxScreen(screen, x + 101, y + 25, 8, 2,
 		detail.r, detail.g, detail.b);
 	drawBoxScreen(screen, x + 104, y + 22, 2, 8,
@@ -439,26 +463,63 @@ void drawControllerScreen(gfxScreen_t screen, int x, int y,
 		detail.r, detail.g, detail.b);
 }
 
+static const u8 glyph_Aacute[8] = { 0x18, 0x38, 0x6c, 0xc6, 0xc6, 0xfe, 0xc6, 0xc6 };
+static const u8 glyph_Atilde[8] = { 0x36, 0x38, 0x6c, 0xc6, 0xc6, 0xfe, 0xc6, 0xc6 };
+static const u8 glyph_Eacute[8] = { 0x18, 0xfe, 0xc0, 0xc0, 0xf8, 0xc0, 0xc0, 0xfe };
+static const u8 glyph_Iacute[8] = { 0x18, 0x7e, 0x18, 0x18, 0x18, 0x18, 0x18, 0x7e };
+static const u8 glyph_Oacute[8] = { 0x18, 0x7c, 0xc6, 0xc6, 0xc6, 0xc6, 0xc6, 0x7c };
+static const u8 glyph_Otilde[8] = { 0x36, 0x7c, 0xc6, 0xc6, 0xc6, 0xc6, 0xc6, 0x7c };
+static const u8 glyph_Uacute[8] = { 0x18, 0xc6, 0xc6, 0xc6, 0xc6, 0xc6, 0xc6, 0x7e };
+static const u8 glyph_Ccedilla[8] = { 0x7c, 0xc6, 0xc0, 0xc0, 0xc0, 0xc6, 0x7c, 0x18 };
+
+static const u8 *get_font_glyph(const unsigned char *text, size_t *bytes_used)
+{
+	unsigned char first = text[0];
+
+	*bytes_used = 1;
+	if (first == 0xC3 && text[1] != '\0')
+	{
+		*bytes_used = 2;
+		switch (text[1])
+		{
+			case 0x81: return glyph_Aacute;  /* Á */
+			case 0x83: return glyph_Atilde;  /* Ã */
+			case 0x87: return glyph_Ccedilla;/* Ç */
+			case 0x89: return glyph_Eacute;  /* É */
+			case 0x8D: return glyph_Iacute;  /* Í */
+			case 0x93: return glyph_Oacute;  /* Ó */
+			case 0x95: return glyph_Otilde;  /* Õ */
+			case 0x9A: return glyph_Uacute;  /* Ú */
+			default: return fonts + ('?' - 32) * 8;
+		}
+	}
+	if (first < 32 || first > 127)
+		return fonts + ('?' - 32) * 8;
+	return fonts + (first - 32) * 8;
+}
+
 static void draw_string_to_framebuffer(u8 *fb, u16 width, u16 height,
 	int sx, int sy, const char *str,
-	u8 r, u8 g, u8 b, u8 shadow_r, u8 shadow_g, u8 shadow_b)
+	u8 r, u8 g, u8 b, u8 shadow_r, u8 shadow_g, u8 shadow_b,
+	int max_width)
 {
-	size_t i;
+	size_t offset = 0;
+	int drawn_width = 0;
 
 	if (fb == NULL || str == NULL)
 		return ;
-	for (i = 0; str[i] != '\0'; i++)
+	while (str[offset] != '\0')
 	{
-		unsigned char ch = (unsigned char)str[i];
-		int font_index;
+		const u8 *glyph;
+		size_t bytes_used;
 		int row;
 
-		if (ch < 32 || ch > 127)
-			ch = '?';
-		font_index = ch - 32;
+		if (max_width > 0 && drawn_width + 8 > max_width)
+			break ;
+		glyph = get_font_glyph((const unsigned char *)str + offset, &bytes_used);
 		for (row = 0; row < 8; row++)
 		{
-			int bits = (unsigned char)fonts[font_index * 8 + row];
+			int bits = glyph[row];
 			int col;
 			int mask = 0x80;
 
@@ -474,7 +535,9 @@ static void draw_string_to_framebuffer(u8 *fb, u16 width, u16 height,
 				mask >>= 1;
 			}
 		}
+		offset += bytes_used;
 		sx += 8;
+		drawn_width += 8;
 	}
 }
 
@@ -491,7 +554,7 @@ void drawStringScreen(gfxScreen_t screen, int sx, int sy,
 	vsnprintf(str, sizeof(str), format, args);
 	va_end(args);
 	draw_string_to_framebuffer(fb, width, height, sx, sy, str,
-		255, 255, 255, 0, 0, 0);
+		255, 255, 255, 0, 0, 0, 0);
 }
 
 void drawStringScreenColor(gfxScreen_t screen, int sx, int sy,
@@ -508,7 +571,25 @@ void drawStringScreenColor(gfxScreen_t screen, int sx, int sy,
 	vsnprintf(str, sizeof(str), format, args);
 	va_end(args);
 	draw_string_to_framebuffer(fb, width, height, sx, sy, str,
-		r, g, b, shadow_r, shadow_g, shadow_b);
+		r, g, b, shadow_r, shadow_g, shadow_b, 0);
+}
+
+void drawStringScreenColorLimited(gfxScreen_t screen, int sx, int sy,
+	int max_width, u8 r, u8 g, u8 b,
+	u8 shadow_r, u8 shadow_g, u8 shadow_b,
+	const char *format, ...)
+{
+	u16 width = 0;
+	u16 height = 0;
+	u8 *fb = get_screen_framebuffer(screen, &width, &height);
+	char str[1024];
+	va_list args;
+
+	va_start(args, format);
+	vsnprintf(str, sizeof(str), format, args);
+	va_end(args);
+	draw_string_to_framebuffer(fb, width, height, sx, sy, str,
+		r, g, b, shadow_r, shadow_g, shadow_b, max_width);
 }
 
 /* Compatibility helpers: a supplied framebuffer is the 400x240 top screen. */
