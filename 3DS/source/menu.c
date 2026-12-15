@@ -308,7 +308,7 @@ static void draw_dashboard(const padlink_settings_t *settings,
 	draw_text_color(screen, 264, 192, &palette->muted, palette,
 		"UDP: 6000");
 	draw_text_color(screen, 10, 222, &palette->muted, palette,
-		"SELECT WITH STYLUS OR D-PAD   |   A: CONFIRM");
+		"START + SELECT: EXIT APP");
 }
 
 static void draw_card(const padlink_settings_t *settings, int index,
@@ -507,14 +507,28 @@ bool padlink_menu_run(padlink_settings_t *settings)
 
 	while (aptMainLoop())
 	{
-		u32 keys, touch_edge;
+		u32 keys, held_keys, touch_edge;
 		touchPosition touch;
 		bool redraw = frame_counter == 0;
 		bool activate = false;
 		bool touched = false;
 
 		hidScanInput();
+		held_keys = hidKeysHeld();
 		keys = hidKeysDown();
+
+		/*
+		 * Global menu-level exit shortcut. Check held state rather than only
+		 * key-down edges so START + SELECT works consistently on every menu
+		 * page, including input test and button-mapping screens.
+		 */
+		if ((held_keys & (KEY_START | KEY_SELECT))
+			== (KEY_START | KEY_SELECT))
+		{
+			padlink_settings_save(settings);
+			return false;
+		}
+
 		touch_edge = keys & KEY_TOUCH;
 		hidTouchRead(&touch);
 
