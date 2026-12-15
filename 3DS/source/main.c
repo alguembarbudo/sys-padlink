@@ -309,8 +309,10 @@ static void draw_connection_overview(const padlink_settings_t *settings,
 	draw_status_text(settings, screen, 24 + half, 176,
 		status_probe_ok ? &palette->positive : &palette->muted,
 		"STATUS: %s", status_probe_ok ? "OK" : "PENDING");
-	draw_status_text(settings, screen, 9, 220, &palette->muted,
+	draw_status_text(settings, screen, 9, 213, &palette->muted,
 		"LAST MESSAGE: %.34s", last_ack);
+	draw_status_text(settings, screen, 9, 226, &palette->muted,
+		"START + SELECT: EXIT");
 }
 
 static void draw_connection_details(const padlink_settings_t *settings,
@@ -362,7 +364,9 @@ static void draw_connection_details(const padlink_settings_t *settings,
 		"LEFT %d,%d   RIGHT %d,%d", circle_pad.dx, circle_pad.dy,
 		(int)input->analog_right_x, (int)input->analog_right_y);
 	draw_status_text(settings, screen, 15, 211, &palette->muted,
-		"KEYS %08X  /  ACK %.18s", (unsigned int)keys, last_ack);
+		"ACK: %.26s", last_ack);
+	draw_status_text(settings, screen, 15, 224, &palette->muted,
+		"START + SELECT: EXIT");
 }
 
 static void draw_connection_dashboard(const padlink_settings_t *settings,
