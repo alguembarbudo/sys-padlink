@@ -148,13 +148,11 @@ static void send_switch_status_reply(void)
 		attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
 			session_id, controller_handle, &attached);
 	snprintf(response, sizeof(response),
-		"PADLINK_STATUS r=%lu i=%lu b=%lu a=%lu n=%lu p=%u at=%u wb=%u hd=%u hr=%08X",
+		"PADLINK_STATUS r=%lu i=%lu b=%lu a=%lu at=%u wb=%u hd=%u hr=%08X",
 		(unsigned long)udp_datagrams_received,
 		(unsigned long)udp_input_packets_received,
 		(unsigned long)udp_bad_packets_received,
 		(unsigned long)udp_input_acks_sent,
-		(unsigned long)udp_last_datagram_size,
-		(unsigned int)ntohs(cliaddr.sin_port),
 		attached ? 1U : 0U,
 		work_buffer_attached ? 1U : 0U,
 		virtual_device_ready ? 1U : 0U,
