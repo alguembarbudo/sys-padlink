@@ -923,7 +923,7 @@ int main(void)
 			socket_fd = -1;
 		}
 		clear_app_screens(&settings);
-		draw_app_string(&settings, 10, 10, "TRANSMISSAO PAUSADA");
+		draw_app_string(&settings, 10, 10, "TRANSMISSÃO PAUSADA");
 		draw_app_string(&settings, 10, 30, "CONTROLE LIBERADO NO SWITCH.");
 		draw_app_string(&settings, 10, 50, "VOLTANDO AO MENU...");
 		for (u32 stopped_frames = 0;
