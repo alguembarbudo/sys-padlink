@@ -63,6 +63,10 @@ static Result				udp_last_apply_result;
 static int					udp_last_ack_errno;
 static bool v2_sequence_initialized = false;
 static u16 v2_last_sequence = 0;
+static Result sm_init_result = 0;
+static Result setsys_init_result = 0;
+static Result hid_init_result = 0;
+static bool sm_service_initialized = false;
 static Result hiddbg_init_result = 0;
 static Result socket_init_result = 0;
 #ifdef DEBUG
@@ -244,14 +248,22 @@ void __libnx_initheap(void)
 
 void __appInit(void)
 {
-	Result	rc;
+	Result rc;
 
-	rc = smInitialize();
-	if (R_FAILED(rc))
-		diagAbortWithResult(MAKERESULT(Module_Libnx, LibnxError_InitFail_SM));
+	/*
+	 * Keep network startup independent from optional controller services.
+	 * A HID/Hiddbg failure must not prevent the UDP diagnostic server from
+	 * coming up, so record failures instead of aborting in __appInit().
+	 */
+	sm_init_result = smInitialize();
+	sm_service_initialized = R_SUCCEEDED(sm_init_result);
 
-	rc = setsysInitialize();
-	if (R_SUCCEEDED(rc))
+	/* Start BSD/socket service before attempting virtual-controller setup. */
+	socket_init_result = socketInitialize(&sockInitConf);
+	socket_service_initialized = R_SUCCEEDED(socket_init_result);
+
+	setsys_init_result = setsysInitialize();
+	if (R_SUCCEEDED(setsys_init_result))
 	{
 		SetSysFirmwareVersion fw;
 		rc = setsysGetFirmwareVersion(&fw);
@@ -260,32 +272,27 @@ void __appInit(void)
 		setsysExit();
 	}
 
-	rc = hidInitialize();
-	if (R_FAILED(rc))
-		diagAbortWithResult(MAKERESULT(Module_Libnx, LibnxError_InitFail_HID));
-	hid_service_initialized = true;
-
-	rc = hiddbgInitialize();
-	hiddbg_init_result = rc;
-	hiddbg_initialized = R_SUCCEEDED(rc);
-	hiddbg_setup_result = rc;
-	if (R_FAILED(rc))
+	hid_init_result = hidInitialize();
+	if (R_SUCCEEDED(hid_init_result))
 	{
-		// printf("hiddbgInitialize(): 0x%x\n", rc)
+		hid_service_initialized = true;
+		hiddbg_init_result = hiddbgInitialize();
+		hiddbg_initialized = R_SUCCEEDED(hiddbg_init_result);
+		hiddbg_setup_result = hiddbg_init_result;
+		if (hiddbg_initialized)
+		{
+			workmem = aligned_alloc(0x1000, workmem_size);
+			if (workmem)
+				init_flag = 1;
+			else
+				hiddbg_setup_result = 1;
+		}
 	}
-	if (R_SUCCEEDED(rc))
+	else
 	{
-		workmem = aligned_alloc(0x1000, workmem_size);
-		if (workmem)
-			init_flag = 1;
-		else
-			hiddbg_setup_result = 1;
+		hiddbg_init_result = hid_init_result;
+		hiddbg_setup_result = hid_init_result;
 	}
-
-	rc = socketInitialize(&sockInitConf);
-	socket_init_result = rc;
-	socket_service_initialized = R_SUCCEEDED(rc);
-	// Keep the result for the DEBUG SD-card startup report.
 
 #ifdef DEBUG
 	debug_fs_init_result = fsInitialize();
@@ -293,7 +300,8 @@ void __appInit(void)
 		debug_sd_mount_result = fsdevMountSdmc();
 #endif
 
-	smExit();
+	if (sm_service_initialized)
+		smExit();
 }
 
 void __appExit(void)
@@ -334,8 +342,15 @@ int main(int argc, char *argv[])
 	if (arq != NULL)
 	{
 		fprintf(arq, "Sys-PadLink startup diagnostics\n");
-		fprintf(arq, "hiddbgInitialize=0x%08X\n", (unsigned int)hiddbg_init_result);
-		fprintf(arq, "socketInitialize=0x%08X\n", (unsigned int)socket_init_result);
+		fprintf(arq, "smInitialize=0x%08X initialized=%u\n",
+			(unsigned int)sm_init_result, sm_service_initialized ? 1U : 0U);
+		fprintf(arq, "socketInitialize=0x%08X initialized=%u\n",
+			(unsigned int)socket_init_result, socket_service_initialized ? 1U : 0U);
+		fprintf(arq, "setsysInitialize=0x%08X\n", (unsigned int)setsys_init_result);
+		fprintf(arq, "hidInitialize=0x%08X initialized=%u\n",
+			(unsigned int)hid_init_result, hid_service_initialized ? 1U : 0U);
+		fprintf(arq, "hiddbgInitialize=0x%08X initialized=%u\n",
+			(unsigned int)hiddbg_init_result, hiddbg_initialized ? 1U : 0U);
 		fprintf(arq, "fsInitialize=0x%08X sdmcMount=0x%08X\n",
 			(unsigned int)debug_fs_init_result, (unsigned int)debug_sd_mount_result);
 		fprintf(arq, "init_flag=%u workmem=%s hiddbg=%u socket=%u\n",
