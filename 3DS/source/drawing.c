@@ -364,12 +364,10 @@ void drawControllerScreen(gfxScreen_t screen, int x, int y,
 	padlink_color_t shell, edge, detail, button, face_a, face_b, face_x, face_y;
 	padlink_color_t dark = { 17, 19, 24 };
 	padlink_color_t accent = { 230, 0, 18 };
-	padlink_color_t cyan = { 34, 177, 220 };
 	padlink_color_t red = { 232, 48, 58 };
 	padlink_color_t green = { 65, 190, 110 };
 	padlink_color_t yellow = { 236, 190, 48 };
 	padlink_color_t blue = { 65, 130, 220 };
-	padlink_color_t grey = { 92, 100, 112 };
 	const u8 *photo;
 	int ax, ay, bx, by, xx, xy, yx, yy;
 
@@ -646,7 +644,7 @@ void drawStringFramebuffer(u8 *fb, int sx, int sy, char *format, ...)
 	vsnprintf(str, sizeof(str), format, args);
 	va_end(args);
 	draw_string_to_framebuffer(fb, width, height, sx, sy, str,
-		255, 255, 255, 0, 0, 0);
+		255, 255, 255, 0, 0, 0, 0);
 }
 
 static u32 brightnessMain;
