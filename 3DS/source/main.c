@@ -54,16 +54,16 @@ static void clear_app_screens(const padlink_settings_t *settings)
 				palette->shadow.r, palette->shadow.g, palette->shadow.b, "SYS-PADLINK");
 			drawStringScreenColor(screens[i], 12, 60,
 				palette->text.r, palette->text.g, palette->text.b,
-				palette->shadow.r, palette->shadow.g, palette->shadow.b, "STATUS DISPLAY");
+				palette->shadow.r, palette->shadow.g, palette->shadow.b, "TELA DE STATUS");
 			drawStringScreenColor(screens[i], 12, 80,
 				palette->muted.r, palette->muted.g, palette->muted.b,
 				palette->shadow.r, palette->shadow.g, palette->shadow.b,
-				"MENU ON %s SCREEN",
-				settings->menu_display == PADLINK_MENU_DISPLAY_TOP ? "TOP" : "BOTTOM");
+				"MENU NA TELA %s",
+				settings->menu_display == PADLINK_MENU_DISPLAY_TOP ? "SUPERIOR" : "INFERIOR");
 			drawStringScreenColor(screens[i], 12, 120,
 				palette->muted.r, palette->muted.g, palette->muted.b,
 				palette->shadow.r, palette->shadow.g, palette->shadow.b,
-				"BLACKOUT UNUSED: OFF");
+				"OCULTAR TELA: NAO");
 		}
 	}
 }
@@ -104,6 +104,22 @@ static void app_draw_text(gfxScreen_t screen, int x, int y,
 		"%s", line);
 }
 
+static void app_draw_text_fit(gfxScreen_t screen, int x, int y,
+	int max_width, const padlink_color_t *color,
+	const padlink_palette_t *palette, const char *format, ...)
+{
+	char line[192];
+	va_list args;
+
+	va_start(args, format);
+	vsnprintf(line, sizeof(line), format, args);
+	va_end(args);
+	drawStringScreenColorLimited(screen, x, y, max_width,
+		color->r, color->g, color->b,
+		palette->shadow.r, palette->shadow.g, palette->shadow.b,
+		"%s", line);
+}
+
 static void app_draw_panel(gfxScreen_t screen, int x, int y,
 	int width, int height, const char *title,
 	const padlink_palette_t *palette)
@@ -114,8 +130,8 @@ static void app_draw_panel(gfxScreen_t screen, int x, int y,
 		palette->panel.r, palette->panel.g, palette->panel.b);
 	drawBoxScreen(screen, x + 1, y + 1, width - 2, 21,
 		palette->header.r, palette->header.g, palette->header.b);
-	app_draw_text(screen, x + 8, y + 7, &palette->text, palette,
-		"%s", title);
+	app_draw_text_fit(screen, x + 8, y + 7, width - 16,
+		&palette->text, palette, "%s", title);
 }
 
 #define PADLINK_STOP_BUTTON_X 244
@@ -133,7 +149,7 @@ static void draw_stop_button(const padlink_palette_t *palette)
 		PADLINK_STOP_BUTTON_H - 4,
 		palette->selection.r, palette->selection.g, palette->selection.b);
 	app_draw_text(GFX_BOTTOM, PADLINK_STOP_BUTTON_X + 13,
-		PADLINK_STOP_BUTTON_Y + 5, &palette->selected_text, palette, "STOP TX");
+		PADLINK_STOP_BUTTON_Y + 5, &palette->selected_text, palette, "PARAR TX");
 }
 
 static bool stop_button_touched(const touchPosition *touch, bool touch_active)
@@ -158,7 +174,7 @@ static void draw_virtual_pad_ui(const padlink_settings_t *settings,
     drawBoxScreen(GFX_BOTTOM, 0, 0, 320, 4,
         palette->accent.r, palette->accent.g, palette->accent.b);
     app_draw_text(GFX_BOTTOM, 9, 7, &palette->text, palette,
-        "VIRTUAL PRO CONTROLLER");
+        "CONTROLE VIRTUAL");
     draw_stop_button(palette);
 
     for (i = 0; i < PADLINK_VPAD_BUTTON_COUNT; i++)
@@ -182,11 +198,11 @@ static void draw_virtual_pad_ui(const padlink_settings_t *settings,
     }
 
     app_draw_text(GFX_BOTTOM, 105, 82, &palette->muted, palette,
-        "TOUCH BUTTONS");
+        "TOQUE NOS BOTOES");
     app_draw_text(GFX_BOTTOM, 81, 166, &palette->muted, palette,
-        "HOLD TO PRESS");
+        "SEGURE PARA PRESSIONAR");
     app_draw_text(GFX_BOTTOM, 43, 211, &palette->muted, palette,
-        "ONE TOUCH CONTROL AT A TIME");
+        "UM TOQUE POR VEZ");
 }
 
 static void draw_active_connection_ui(const padlink_settings_t *settings,
@@ -201,11 +217,11 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 	const padlink_palette_t *palette = padlink_theme_get(settings->theme);
 	const padlink_color_t *link_color = rx_count > 0
 		? &palette->positive : &palette->info;
-	const char *link_state = rx_count > 0 ? "CONNECTED" : "WAITING";
+	const char *link_state = rx_count > 0 ? "CONECTADO" : "AGUARDANDO";
 	static const char *skin_names[] =
-		{ "SWITCH PRO", "JOY-CON", "DUALSENSE", "XBOX", "STEAM", "RETRO" };
+		{ "PRO SWITCH", "JOY-CON", "DUALSENSE", "XBOX", "STEAM DECK", "RETRO" };
 	static const char *profile_names[] =
-		{ "STANDARD PRO", "A/B SWAP", "X/Y SWAP" };
+		{ "PADRAO", "TROCA A/B", "TROCA X/Y" };
 	char ack_line[32];
 	char switch_line[32];
 	char lcd_line[24];
@@ -217,19 +233,34 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 		skin = 0;
 	if (profile >= 3)
 		profile = 0;
-	snprintf(ack_line, sizeof(ack_line), "%.25s",
-		last_ack != NULL ? last_ack : "NONE");
-	snprintf(switch_line, sizeof(switch_line), "%.28s",
-		switch_status != NULL ? switch_status : "NO STATUS");
+	if (last_ack != NULL && strcmp(last_ack, "PROTOCOLO V2 ATIVO") == 0)
+		snprintf(ack_line, sizeof(ack_line), "PROTOCOLO V2 ATIVO");
+	else if (last_ack != NULL && strcmp(last_ack, "ESTADO RECEBIDO") == 0)
+		snprintf(ack_line, sizeof(ack_line), "ESTADO RECEBIDO");
+	else if (last_ack != NULL && strcmp(last_ack, "SEM RESPOSTA DO SWITCH") == 0)
+		snprintf(ack_line, sizeof(ack_line), "SEM RESPOSTA DO SWITCH");
+	else
+		snprintf(ack_line, sizeof(ack_line), "%.25s",
+			last_ack != NULL ? last_ack : "NENHUM");
+	if (switch_status != NULL
+		&& strncmp(switch_status, "PADLINK_STATUS", sizeof("PADLINK_STATUS") - 1) == 0)
+		snprintf(switch_line, sizeof(switch_line), "SWITCH RESPONDEU");
+	else if (switch_status != NULL
+		&& (strstr(switch_status, "NO SWITCH REPLY") != NULL
+			|| strstr(switch_status, "TIMEOUT") != NULL))
+		snprintf(switch_line, sizeof(switch_line), "SEM RESPOSTA");
+	else
+		snprintf(switch_line, sizeof(switch_line), "%.28s",
+			switch_status != NULL ? switch_status : "SEM STATUS");
 
 	if (settings->touchscreen_right_stick == PADLINK_TOUCH_MODE_OFF)
-		right_input_state = "DISABLED";
+		right_input_state = "DESATIVADO";
 	else if (settings->touchscreen_right_stick == PADLINK_TOUCH_MODE_RIGHT_STICK)
-		right_input_state = (keys & KEY_TOUCH) ? "TOUCH IN USE" : "TOUCH READY";
+		right_input_state = (keys & KEY_TOUCH) ? "TOQUE ATIVO" : "TOQUE PRONTO";
 	else if (settings->touchscreen_right_stick == PADLINK_TOUCH_MODE_VIRTUAL_PAD)
-		right_input_state = "VIRTUAL PAD";
+		right_input_state = "PAD VIRTUAL";
 	else
-		right_input_state = cstick_available ? "C-STICK READY" : "C-STICK N/A";
+		right_input_state = cstick_available ? "C-STICK OK" : "C-STICK AUS.";
 
 	if (brightness_valid)
 		snprintf(lcd_line, sizeof(lcd_line), "LCD %02lX",
@@ -245,47 +276,47 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 			palette->accent.r, palette->accent.g, palette->accent.b);
 		app_draw_text(GFX_TOP, 10, 9, &palette->text, palette, "SYS-PADLINK");
 		app_draw_text(GFX_TOP, 125, 9, &palette->muted, palette,
-			"3DS  <->  SWITCH PRO CONTROLLER");
+			"3DS  <->  CONTROLE SWITCH");
 
 		app_draw_panel(GFX_TOP, 8, 31, 234, 178,
-			"ACTIVE CONTROLLER", palette);
-		drawControllerScreen(GFX_TOP, 38, 65,
+			"CONTROLE ATIVO", palette);
+		drawControllerScreen(GFX_TOP, 46, 55,
 			settings->controller_skin, settings->profile);
-		app_draw_text(GFX_TOP, 18, 164, &palette->muted, palette,
-			"MODEL: %s", skin_names[skin]);
-		app_draw_text(GFX_TOP, 18, 180, &palette->muted, palette,
-			"PROFILE: %s", profile_names[profile]);
-		app_draw_text(GFX_TOP, 18, 196, &palette->muted, palette,
-			"BUTTON MAP: %s", settings->custom_mapping ? "CUSTOM" : "PRESET");
+		app_draw_text_fit(GFX_TOP, 18, 173, 210, &palette->muted, palette,
+			"MODELO: %s", skin_names[skin]);
+		app_draw_text_fit(GFX_TOP, 18, 187, 210, &palette->muted, palette,
+			"PERFIL: %s", profile_names[profile]);
+		app_draw_text_fit(GFX_TOP, 18, 200, 210, &palette->muted, palette,
+			"BOTOES: %s", settings->custom_mapping ? "PERSONAL." : "PADRAO");
 
 		app_draw_panel(GFX_TOP, 248, 31, 144, 178,
-			"LINK STATUS", palette);
+			"CONEXAO", palette);
 		app_draw_text(GFX_TOP, 260, 64, link_color, palette,
 			"%s", link_state);
 		app_draw_text(GFX_TOP, 260, 82, &palette->muted, palette,
-			"SWITCH IP");
+			"IP DO SWITCH");
 		app_draw_text(GFX_TOP, 260, 96, &palette->text, palette,
-			"%.18s", server_ip != NULL ? server_ip : "UNKNOWN");
+			"%.18s", server_ip != NULL ? server_ip : "DESCONHECIDO");
 		drawBoxScreen(GFX_TOP, 260, 116, 118, 1,
 			palette->border.r, palette->border.g, palette->border.b);
 		app_draw_text(GFX_TOP, 260, 128, &palette->muted, palette,
-			"TX  %lu", (unsigned long)tx_count);
+			"ENV %lu", (unsigned long)tx_count);
 		app_draw_text(GFX_TOP, 260, 145, &palette->muted, palette,
-			"RX  %lu", (unsigned long)rx_count);
+			"REC %lu", (unsigned long)rx_count);
 		app_draw_text(GFX_TOP, 260, 163, &palette->muted, palette,
-			"%s WIFI %u/3", discovery_ok ? "DISC" : "IP",
+			"%s WIFI %u/3", discovery_ok ? "BUSCA" : "IP",
 			(unsigned int)wifi_strength);
 		if (battery_valid)
 			app_draw_text(GFX_TOP, 260, 180, &palette->muted, palette,
 				"BAT %u%%", (unsigned int)battery_level);
 		else
 			app_draw_text(GFX_TOP, 260, 180, &palette->muted, palette,
-				"BAT N/A");
+				"BAT N/D");
 		app_draw_text(GFX_TOP, 260, 196, &palette->muted, palette,
-			"%s %s", status_probe_ok ? "STATUS OK" : "STATUS --",
+			"%s %s", status_probe_ok ? "RESPOSTA OK" : "SEM STATUS",
 			lcd_line);
 		app_draw_text(GFX_TOP, 10, 222, &palette->muted, palette,
-			"START + SELECT: EXIT APP");
+			"START + SELECT: SAIR");
 	}
 
 	if (settings->touchscreen_right_stick == PADLINK_TOUCH_MODE_VIRTUAL_PAD)
@@ -297,37 +328,37 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 		drawBoxScreen(GFX_BOTTOM, 0, 0, 320, 4,
 			palette->accent.r, palette->accent.g, palette->accent.b);
 		app_draw_text(GFX_BOTTOM, 9, 9, &palette->text, palette,
-			"CONTROLLER TELEMETRY");
+			"DADOS DO CONTROLE");
 		draw_stop_button(palette);
 
 		app_draw_panel(GFX_BOTTOM, 8, 32, 148, 62,
-			"LEFT STICK", palette);
+			"ANALOG. ESQ.", palette);
 		app_draw_text(GFX_BOTTOM, 18, 63, &palette->text, palette,
 			"X %d", circle_pad != NULL ? circle_pad->dx : 0);
 		app_draw_text(GFX_BOTTOM, 84, 63, &palette->text, palette,
 			"Y %d", circle_pad != NULL ? circle_pad->dy : 0);
 
 		app_draw_panel(GFX_BOTTOM, 164, 32, 148, 62,
-			"RIGHT STICK", palette);
+			"ANALOG. DIR.", palette);
 		app_draw_text(GFX_BOTTOM, 174, 63, &palette->text, palette,
 			"X %d", input != NULL ? input->analog_right_x : 0);
 		app_draw_text(GFX_BOTTOM, 240, 63, &palette->text, palette,
 			"Y %d", input != NULL ? input->analog_right_y : 0);
 
 		app_draw_panel(GFX_BOTTOM, 8, 102, 148, 62,
-			"NETWORK", palette);
+			"REDE", palette);
 		app_draw_text(GFX_BOTTOM, 18, 132, &palette->positive, palette,
 			"TX %lu", (unsigned long)tx_count);
 		app_draw_text(GFX_BOTTOM, 84, 132, &palette->positive, palette,
 			"RX %lu", (unsigned long)rx_count);
 
 		app_draw_panel(GFX_BOTTOM, 164, 102, 148, 62,
-			"RIGHT INPUT", palette);
+			"ENTRADA DIR.", palette);
 		app_draw_text(GFX_BOTTOM, 174, 132, &palette->text, palette,
 			"%s", right_input_state);
 
 		app_draw_panel(GFX_BOTTOM, 8, 172, 304, 51,
-			"LAST SWITCH RESPONSE", palette);
+			"ULTIMA RESPOSTA", palette);
 		app_draw_text(GFX_BOTTOM, 18, 201, &palette->muted, palette,
 			"ACK: %.27s", ack_line);
 		app_draw_text(GFX_BOTTOM, 18, 213, &palette->muted, palette,
@@ -573,7 +604,7 @@ int main(void)
 	gfxSetDoubleBuffering(GFX_BOTTOM, true);
 
 	clear_app_screens(&settings);
-	draw_app_string(&settings, 10, 10, "Initialising FS...");
+	draw_app_string(&settings, 10, 10, "INICIANDO ARQUIVOS...");
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
@@ -602,7 +633,7 @@ int main(void)
 	if (!soc_initialized)
 	{
 		clear_app_screens(&settings);
-		draw_app_string(&settings, 10, 10, "Initialising SOC...");
+		draw_app_string(&settings, 10, 10, "INICIANDO REDE...");
 		gfxFlushBuffers();
 		gfxSwapBuffers();
 
@@ -613,8 +644,8 @@ int main(void)
 			free(soc_buffer);
 			soc_buffer = NULL;
 			clear_app_screens(&settings);
-			draw_app_string(&settings, 10, 10, "SOC initialisation failed.");
-			draw_app_string(&settings, 10, 30, "Press START + SELECT to exit.");
+			draw_app_string(&settings, 10, 10, "FALHA AO INICIAR A REDE.");
+			draw_app_string(&settings, 10, 30, "START + SELECT: SAIR");
 			gfxFlushBuffers();
 			gfxSwapBuffers();
 			svcSleepThread(2000000000LL);
@@ -632,10 +663,10 @@ int main(void)
 
 		hidScanInput();
 		clear_app_screens(&settings);
-		draw_app_string(&settings, 10, 10, "Waiting for WiFi connection...");
-		draw_app_string(&settings, 10, 20, "Ensure you are in range of an access point,");
-		draw_app_string(&settings, 10, 30, "and that wireless communications are enabled.");
-		draw_app_string(&settings, 10, 50, "You can alternatively press Start and Select to exit.");
+		draw_app_string(&settings, 10, 10, "AGUARDANDO WI-FI...");
+		draw_app_string(&settings, 10, 20, "FIQUE PERTO DO ROTEADOR");
+		draw_app_string(&settings, 10, 30, "E ATIVE O WI-FI DO CONSOLE.");
+		draw_app_string(&settings, 10, 50, "START + SELECT: SAIR");
 
 		u32 keys = hidKeysHeld();
 		if ((keys & KEY_START) && (keys & KEY_SELECT))
@@ -647,7 +678,7 @@ int main(void)
 	}
 
 	clear_app_screens(&settings);
-	draw_app_string(&settings, 10, 10, "Reading settings...");
+	draw_app_string(&settings, 10, 10, "LENDO CONFIGURACOES...");
 	gfxFlushBuffers();
 	gfxSwapBuffers();
 
@@ -655,9 +686,9 @@ int main(void)
 	if (socket_fd < 0)
 	{
 		clear_app_screens(&settings);
-		draw_app_string(&settings, 10, 10, "Could not bind UDP port %d.", PORT);
+		draw_app_string(&settings, 10, 10, "FALHA NA PORTA UDP %d.", PORT);
 		draw_app_string(&settings, 10, 30, "Error: %d", errno);
-		draw_app_string(&settings, 10, 50, "Press START + SELECT to exit.");
+		draw_app_string(&settings, 10, 50, "START + SELECT: SAIR");
 		gfxFlushBuffers();
 		gfxSwapBuffers();
 		svcSleepThread(2000000000LL);
@@ -694,9 +725,9 @@ int main(void)
 		if (server_ip == NULL)
 		{
 			clear_app_screens(&settings);
-			draw_app_string(&settings, 10, 10, "No Switch found on network.");
-			draw_app_string(&settings, 10, 20, "Set its IPv4 in sdmc:/3ds/padlink.ini.");
-			draw_app_string(&settings, 10, 30, "Example: 192.168.0.8");
+			draw_app_string(&settings, 10, 10, "SWITCH NAO ENCONTRADO.");
+			draw_app_string(&settings, 10, 20, "AJUSTE O IP EM padlink.ini.");
+			draw_app_string(&settings, 10, 30, "EX.: 192.168.0.8");
 			gfxFlushBuffers();
 			gfxSwapBuffers();
 			svcSleepThread(3000000000LL);
@@ -786,7 +817,7 @@ int main(void)
 		if (send_result == (ssize_t)(v2_session_ready ? sizeof(packet_v2) : sizeof(packet)))
 			tx_count++;
 		else
-			snprintf(last_ack, sizeof(last_ack), "UDP send error: %d", errno);
+			snprintf(last_ack, sizeof(last_ack), "ERRO AO ENVIAR: %d", errno);
 
 		/* Refresh non-input telemetry once per second. */
 		if ((frame_counter % 60) == 0)
@@ -803,7 +834,7 @@ int main(void)
 		if (frame_counter > 0 && (frame_counter % 60) == 0)
 		{
 			if (send_switch_status_query(socket_fd, server_ip) < 0)
-				snprintf(last_ack, sizeof(last_ack), "STATUS SEND ERROR %d", errno);
+				snprintf(last_ack, sizeof(last_ack), "ERRO AO CONSULTAR: %d", errno);
 		}
 
 		/*
@@ -828,7 +859,7 @@ int main(void)
 						(unsigned int)ack.sequence, (unsigned int)ack.result);
 				}
 				else
-					snprintf(last_ack, sizeof(last_ack), "Invalid V2 ACK");
+					snprintf(last_ack, sizeof(last_ack), "ACK V2 INVALIDO");
 			}
 			else
 			{
@@ -848,7 +879,7 @@ int main(void)
 		}
 		else if (receive_result < 0 && errno != EWOULDBLOCK
 			&& errno != EAGAIN && errno != EINTR)
-			snprintf(last_ack, sizeof(last_ack), "UDP receive error: %d", errno);
+			snprintf(last_ack, sizeof(last_ack), "ERRO AO RECEBER: %d", errno);
 		else if (receive_result <= 0 && tx_count > 60 && rx_count == 0
 			&& (frame_counter % 60) == 0)
 			snprintf(last_ack, sizeof(last_ack), "No ACK: recvfrom timed out");
@@ -880,9 +911,9 @@ int main(void)
 			socket_fd = -1;
 		}
 		clear_app_screens(&settings);
-		draw_app_string(&settings, 10, 10, "TRANSMISSION STOPPED");
-		draw_app_string(&settings, 10, 30, "Switch controller input released.");
-		draw_app_string(&settings, 10, 50, "Returning to setup menu...");
+		draw_app_string(&settings, 10, 10, "TRANSMISSAO PAUSADA");
+		draw_app_string(&settings, 10, 30, "CONTROLE LIBERADO NO SWITCH.");
+		draw_app_string(&settings, 10, 50, "VOLTANDO AO MENU...");
 		for (u32 stopped_frames = 0;
 			stopped_frames < 45 && aptMainLoop(); stopped_frames++)
 		{
