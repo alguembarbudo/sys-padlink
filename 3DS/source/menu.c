@@ -21,10 +21,36 @@ static const char *profile_names[] =
 	"PADRÃO", "TROCA A/B", "TROCA X/Y"
 };
 
+/* Keep stored IDs 0..5 stable for existing padlink.cfg files. */
 static const char *skin_names[PADLINK_CONTROLLER_SKIN_COUNT] =
 {
-	"SWITCH PRO", "JOY-CON", "DUALSENSE", "XBOX", "STEAM", "RETRO"
+	"SWITCH PRO", "JOY-CON", "DUALSENSE", "XBOX", "STEAM", "RETRO",
+	"JOY-CON ESQ.", "JOY-CON DIR."
 };
+
+static const u8 skin_cycle_order[PADLINK_CONTROLLER_SKIN_COUNT] =
+	{ 0, 1, 6, 7, 2, 3, 4, 5 };
+
+static u8 cycle_controller_skin(u8 current, int direction)
+{
+	int index = 0;
+	int i;
+
+	for (i = 0; i < PADLINK_CONTROLLER_SKIN_COUNT; i++)
+	{
+		if (skin_cycle_order[i] == current)
+		{
+			index = i;
+			break;
+		}
+	}
+	if (direction < 0)
+		index = (index + PADLINK_CONTROLLER_SKIN_COUNT - 1)
+			% PADLINK_CONTROLLER_SKIN_COUNT;
+	else
+		index = (index + 1) % PADLINK_CONTROLLER_SKIN_COUNT;
+	return skin_cycle_order[index];
+}
 
 static const char *display_names[] = { "AMBAS", "SUPERIOR", "INFERIOR" };
 static const char *touch_mode_names[] =
@@ -618,8 +644,7 @@ bool padlink_menu_run(padlink_settings_t *settings)
 				if (selected == 1)
 					apply_profile(settings, cycle_value(settings->profile, 3, -1));
 				else if (selected == 2)
-					settings->controller_skin = cycle_value(settings->controller_skin,
-						PADLINK_CONTROLLER_SKIN_COUNT, -1);
+					settings->controller_skin = cycle_controller_skin(settings->controller_skin, -1);
 				else if (selected == 4)
 					settings->touchscreen_right_stick = cycle_value(
 						settings->touchscreen_right_stick, 4, -1);
@@ -639,8 +664,7 @@ bool padlink_menu_run(padlink_settings_t *settings)
 				if (selected == 1)
 					apply_profile(settings, cycle_value(settings->profile, 3, 1));
 				else if (selected == 2)
-					settings->controller_skin = cycle_value(settings->controller_skin,
-						PADLINK_CONTROLLER_SKIN_COUNT, 1);
+					settings->controller_skin = cycle_controller_skin(settings->controller_skin, 1);
 				else if (selected == 4)
 					settings->touchscreen_right_stick = cycle_value(
 						settings->touchscreen_right_stick, 4, 1);
@@ -688,8 +712,7 @@ bool padlink_menu_run(padlink_settings_t *settings)
 						apply_profile(settings, cycle_value(settings->profile, 3, 1));
 						break;
 					case 2:
-						settings->controller_skin = cycle_value(settings->controller_skin,
-							PADLINK_CONTROLLER_SKIN_COUNT, 1);
+						settings->controller_skin = cycle_controller_skin(settings->controller_skin, 1);
 						break;
 					case 3:
 						editing_mapping = true;
