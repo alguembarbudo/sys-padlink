@@ -124,3 +124,6 @@
 - Adicionada renderização com largura máxima para impedir que textos ultrapassem cartões e cabeçalhos.
 - Os rótulos do Virtual Pad foram encurtados/localizados e o botão de parada passou a exibir apenas “PARAR”.
 - O helper de imagens e as alterações visuais ainda precisam de compilação e validação em Azahar; comunicação UDP, STOP TX e START + SELECT não foram alterados intencionalmente.
+
+- Revisão posterior: corrigida a chamada do renderizador para o framebuffer legado e removida uma regra de dependência de imagens com caminho relativo inválido no sub-build; as imagens são geradas antes da compilação recursiva.
+- Encurtados os textos de instrução do Virtual Pad e localizados os estados do teste de entrada.
