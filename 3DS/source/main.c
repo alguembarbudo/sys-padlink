@@ -352,20 +352,22 @@ static void draw_connection_details(const padlink_settings_t *settings,
 	draw_status_text(settings, screen, 14, 106, &palette->muted,
 		"TX %u  /  RX %u", (unsigned int)tx_count, (unsigned int)rx_count);
 
-	draw_status_card(settings, screen, 8, 127, width - 16, 42);
-	draw_status_text(settings, screen, 15, 135, &palette->muted, "SWITCH DIAGNOSTIC");
-	draw_status_text(settings, screen, 15, 151, &palette->text, "%.35s", switch_status);
-	draw_status_text(settings, screen, 15, 163, &palette->text, "%.35s",
+	draw_status_card(settings, screen, 8, 126, width - 16, 55);
+	draw_status_text(settings, screen, 15, 133, &palette->muted, "SWITCH DIAGNOSTIC");
+	draw_status_text(settings, screen, 15, 147, &palette->text, "%.35s", switch_status);
+	draw_status_text(settings, screen, 15, 159, &palette->text, "%.35s",
 		strlen(switch_status) > 35 ? switch_status + 35 : "");
+	draw_status_text(settings, screen, 15, 171, &palette->text, "%.35s",
+		strlen(switch_status) > 70 ? switch_status + 70 : "");
 
-	draw_status_card(settings, screen, 8, 176, width - 16, 39);
-	draw_status_text(settings, screen, 15, 184, &palette->muted, "INPUT TELEMETRY");
-	draw_status_text(settings, screen, 15, 199, &palette->text,
-		"LEFT %d,%d   RIGHT %d,%d", circle_pad.dx, circle_pad.dy,
+	draw_status_card(settings, screen, 8, 187, width - 16, 35);
+	draw_status_text(settings, screen, 15, 192, &palette->muted, "INPUT TELEMETRY");
+	draw_status_text(settings, screen, 15, 205, &palette->text,
+		"LEFT %d,%d  RIGHT %d,%d", circle_pad.dx, circle_pad.dy,
 		(int)input->analog_right_x, (int)input->analog_right_y);
-	draw_status_text(settings, screen, 15, 211, &palette->muted,
-		"ACK: %.26s", last_ack);
-	draw_status_text(settings, screen, 15, 224, &palette->muted,
+	draw_status_text(settings, screen, 15, 218, &palette->muted,
+		"ACK: %.18s", last_ack);
+	draw_status_text(settings, screen, 15, 230, &palette->muted,
 		"START + SELECT: EXIT");
 }
 
