@@ -23,7 +23,7 @@ static const char *profile_names[] =
 
 static const char *skin_names[PADLINK_CONTROLLER_SKIN_COUNT] =
 {
-	"PRO SWITCH", "JOY-CON", "DUALSENSE", "XBOX", "STEAM DECK", "RETRO"
+	"SWITCH PRO", "JOY-CON", "DUALSENSE", "XBOX", "STEAM", "RETRO"
 };
 
 static const char *display_names[] = { "AMBAS", "SUPERIOR", "INFERIOR" };
@@ -318,7 +318,7 @@ static void draw_dashboard(const padlink_settings_t *settings,
 		palette->border.r, palette->border.g, palette->border.b);
 	draw_text(settings, screen, 264, 118, "PAD VIRTUAL");
 	draw_text_color(screen, 264, 135, &palette->muted, palette,
-		"PRO SWITCH");
+		"SWITCH PRO");
 	draw_text(settings, screen, 264, 158, "ENTRADA DIR.");
 	draw_text_color(screen, 264, 175, &palette->muted, palette,
 		"%s", touch_mode_name(settings->touchscreen_right_stick));
