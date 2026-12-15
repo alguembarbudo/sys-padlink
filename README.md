@@ -37,8 +37,9 @@ The 3DS Makefile builds `padlink.3dsx` (and `padlink.smdh` metadata).
 1. Make sure the Switch and 3DS are connected to the same local Wi-Fi network.
 2. Boot the Switch with the sysmodule installed and enabled.
 3. Launch `padlink.3dsx` on the Nintendo 3DS.
-4. The 3DS client broadcasts a discovery request and uses the Switch's response to determine its IPv4 address.
-5. If automatic discovery does not find the Switch, create `sdmc:/3ds/padlink.ini` on the 3DS SD card. Put the Switch IPv4 address on the first line of this file. The client uses this address as a fallback.
+4. The client first checks `sdmc:/3ds/padlink.ini` and probes a valid configured Switch IP directly over unicast.
+5. If no static address is configured, the client uses UDP broadcast discovery. Put the Switch IPv4 address on the first line of `sdmc:/3ds/padlink.ini` to avoid relying on broadcast discovery.
+6. During transmission, tap **STOP TX** at the upper-right of the lower screen to send a release command and return to the setup menu without closing the app. `START + SELECT` remains an emergency app-exit shortcut.
 
 The client opens a native setup menu on the 3DS before initialising the network service. Use the D-Pad to move, A to confirm, and B to return from the button editor.
 
