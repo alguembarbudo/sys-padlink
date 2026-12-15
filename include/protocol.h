@@ -31,6 +31,11 @@
 // work memory
 extern u8								*workmem;
 extern size_t							workmem_size;
+extern bool hiddbg_initialized;
+extern bool work_buffer_attached;
+extern bool virtual_device_ready;
+extern bool socket_service_initialized;
+extern Result hiddbg_setup_result;
 
 // controller session and handle
 extern HiddbgHdlsSessionId				session_id;
