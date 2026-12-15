@@ -43,8 +43,18 @@ GFXBUILD	:=	$(BUILD)
 # The Python helper uses only the standard library (no Pillow/ImageMagick).
 PYTHON		?=	python3
 BGRFILES	:=	joycon.bgr dualsense.bgr xbox.bgr steam.bgr retro.bgr
-BGRDIR		:=	$(BUILD)/controller-images
-IMAGE_STAMP	:=	$(BUILD)/controller-images.stamp
+
+# The devkitPro Makefile is read a second time from BUILD. Resolve asset paths
+# against the 3DS project root so VPATH remains correct in both make contexts.
+ifeq ($(notdir $(CURDIR)),$(BUILD))
+REPO_TOPDIR	:=	$(abspath $(CURDIR)/..)
+else
+REPO_TOPDIR	:=	$(CURDIR)
+endif
+BGRDIR		:=	$(REPO_TOPDIR)/$(BUILD)/controller-images
+IMAGE_STAMP	:=	$(REPO_TOPDIR)/$(BUILD)/controller-images.stamp
+CONTROLLER_SOURCE := $(REPO_TOPDIR)/../reference/incoming/gemini.png
+CONTROLLER_PREP := $(REPO_TOPDIR)/tools/prepare_controller_images.py
 #ROMFS		:=	romfs
 #GFXBUILD	:=	$(ROMFS)/gfx
 
@@ -174,9 +184,9 @@ endif
 all: $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES) $(IMAGE_STAMP)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
-$(IMAGE_STAMP): ../reference/incoming/gemini.png tools/prepare_controller_images.py | $(BUILD)
+$(IMAGE_STAMP): $(CONTROLLER_SOURCE) $(CONTROLLER_PREP) | $(REPO_TOPDIR)/$(BUILD)
 	@mkdir -p $(BGRDIR)
-	@$(PYTHON) tools/prepare_controller_images.py --input ../reference/incoming/gemini.png --output $(BGRDIR)
+	@$(PYTHON) $(CONTROLLER_PREP) --input $(CONTROLLER_SOURCE) --output $(BGRDIR)
 	@touch $@
 
 $(BUILD):
