@@ -118,6 +118,33 @@ static void app_draw_panel(gfxScreen_t screen, int x, int y,
 		"%s", title);
 }
 
+#define PADLINK_STOP_BUTTON_X 244
+#define PADLINK_STOP_BUTTON_Y 0
+#define PADLINK_STOP_BUTTON_W 72
+#define PADLINK_STOP_BUTTON_H 18
+
+static void draw_stop_button(const padlink_palette_t *palette)
+{
+	drawBoxScreen(GFX_BOTTOM, PADLINK_STOP_BUTTON_X, PADLINK_STOP_BUTTON_Y,
+		PADLINK_STOP_BUTTON_W, PADLINK_STOP_BUTTON_H,
+		palette->accent.r, palette->accent.g, palette->accent.b);
+	drawBoxScreen(GFX_BOTTOM, PADLINK_STOP_BUTTON_X + 2,
+		PADLINK_STOP_BUTTON_Y + 2, PADLINK_STOP_BUTTON_W - 4,
+		PADLINK_STOP_BUTTON_H - 4,
+		palette->selection.r, palette->selection.g, palette->selection.b);
+	app_draw_text(GFX_BOTTOM, PADLINK_STOP_BUTTON_X + 13,
+		PADLINK_STOP_BUTTON_Y + 5, &palette->selected_text, palette, "STOP TX");
+}
+
+static bool stop_button_touched(const touchPosition *touch, bool touch_active)
+{
+	return touch_active && touch != NULL
+		&& touch->px >= PADLINK_STOP_BUTTON_X
+		&& touch->px < PADLINK_STOP_BUTTON_X + PADLINK_STOP_BUTTON_W
+		&& touch->py >= PADLINK_STOP_BUTTON_Y
+		&& touch->py < PADLINK_STOP_BUTTON_Y + PADLINK_STOP_BUTTON_H;
+}
+
 static void draw_virtual_pad_ui(const padlink_settings_t *settings,
     const touchPosition *touch, bool touch_active)
 {
@@ -132,8 +159,7 @@ static void draw_virtual_pad_ui(const padlink_settings_t *settings,
         palette->accent.r, palette->accent.g, palette->accent.b);
     app_draw_text(GFX_BOTTOM, 9, 7, &palette->text, palette,
         "VIRTUAL PRO CONTROLLER");
-    app_draw_text(GFX_BOTTOM, 218, 7, &palette->muted, palette,
-        "TOUCH");
+    draw_stop_button(palette);
 
     for (i = 0; i < PADLINK_VPAD_BUTTON_COUNT; i++)
     {
@@ -259,7 +285,7 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 			"%s %s", status_probe_ok ? "STATUS OK" : "STATUS --",
 			lcd_line);
 		app_draw_text(GFX_TOP, 10, 222, &palette->muted, palette,
-			"START + SELECT: DISCONNECT");
+			"START + SELECT: EXIT APP");
 	}
 
 	if (settings->touchscreen_right_stick == PADLINK_TOUCH_MODE_VIRTUAL_PAD)
@@ -272,7 +298,7 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 			palette->accent.r, palette->accent.g, palette->accent.b);
 		app_draw_text(GFX_BOTTOM, 9, 9, &palette->text, palette,
 			"CONTROLLER TELEMETRY");
-		app_draw_text(GFX_BOTTOM, 233, 9, link_color, palette, "%s", link_state);
+		draw_stop_button(palette);
 
 		app_draw_panel(GFX_BOTTOM, 8, 32, 148, 62,
 			"LEFT STICK", palette);
@@ -307,6 +333,8 @@ static void draw_active_connection_ui(const padlink_settings_t *settings,
 		app_draw_text(GFX_BOTTOM, 18, 213, &palette->muted, palette,
 			"SW: %.28s", switch_line);
 	}
+	else if (!settings->blackout_unused)
+		draw_stop_button(palette);
 }
 
 static char *readSettings(void)
@@ -474,6 +502,36 @@ static bool begin_v2_session(int sock, const char *server_ip)
     return false;
 }
 
+static void send_release_command(int sock, const char *server_ip)
+{
+	struct sockaddr_in server_addr;
+	struct pollfd release_poll;
+	char response[96];
+	ssize_t received;
+
+	if (sock < 0 || server_ip == NULL)
+		return;
+	memset(&server_addr, 0, sizeof(server_addr));
+	server_addr.sin_family = AF_INET;
+	server_addr.sin_port = htons(PORT);
+	if (inet_pton(AF_INET, server_ip, &server_addr.sin_addr) != 1)
+		return;
+	if (sendto(sock, "PADLINK_RELEASE", sizeof("PADLINK_RELEASE") - 1,
+		0, (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0)
+		return;
+
+	release_poll.fd = sock;
+	release_poll.events = POLLIN;
+	release_poll.revents = 0;
+	if (poll(&release_poll, 1, 150) > 0
+		&& (release_poll.revents & POLLIN) != 0)
+	{
+		received = recvfrom(sock, response, sizeof(response),
+			MSG_DONTWAIT, NULL, NULL);
+		(void)received;
+	}
+}
+
 int main(void)
 {
 	char		*server_ip = NULL;
@@ -498,6 +556,7 @@ int main(void)
 	bool		status_probe_ok = false;
 	bool		discovery_ok = false;
 	bool		v2_session_ready = false;
+	bool		stop_requested = false;
 	u16		v2_sequence = 0;
 
 	padlink_settings_defaults(&settings);
@@ -521,33 +580,48 @@ int main(void)
 	fsInit();
 	fs_initialized = 1;
 
-	// Load saved controller preferences and show the native 3DS setup menu
-	// before starting the network client.
+	restart_menu:
+	server_ip = NULL;
+	frame_counter = 0;
+	tx_count = 0;
+	rx_count = 0;
+	v2_sequence = 0;
+	status_probe_ok = false;
+	discovery_ok = false;
+	v2_session_ready = false;
+	stop_requested = false;
+	snprintf(last_ack, sizeof(last_ack), "Waiting for input ACK");
+	snprintf(switch_status, sizeof(switch_status), "STATUS: NOT QUERIED");
+
+	// Show the setup menu before each transmission session.
 	padlink_settings_load(&settings);
 	if (!padlink_menu_run(&settings))
 		goto exit;
 	padlink_settings_save(&settings);
 
-	clear_app_screens(&settings);
-	draw_app_string(&settings, 10, 10, "Initialising SOC...");
-	gfxFlushBuffers();
-	gfxSwapBuffers();
-
-	// Initialise SOC only after the user confirms the selected profile.
-	soc_buffer = (u32 *)memalign(0x1000, 0x100000);
-	if (soc_buffer == NULL || R_FAILED(socInit(soc_buffer, 0x100000)))
+	if (!soc_initialized)
 	{
-		free(soc_buffer);
-		soc_buffer = NULL;
 		clear_app_screens(&settings);
-		draw_app_string(&settings, 10, 10, "SOC initialisation failed.");
-		draw_app_string(&settings, 10, 30, "Press START + SELECT to exit.");
+		draw_app_string(&settings, 10, 10, "Initialising SOC...");
 		gfxFlushBuffers();
 		gfxSwapBuffers();
-		svcSleepThread(2000000000LL);
-		goto exit;
+
+		// Keep SOC active when returning to the setup menu.
+		soc_buffer = (u32 *)memalign(0x1000, 0x100000);
+		if (soc_buffer == NULL || R_FAILED(socInit(soc_buffer, 0x100000)))
+		{
+			free(soc_buffer);
+			soc_buffer = NULL;
+			clear_app_screens(&settings);
+			draw_app_string(&settings, 10, 10, "SOC initialisation failed.");
+			draw_app_string(&settings, 10, 30, "Press START + SELECT to exit.");
+			gfxFlushBuffers();
+			gfxSwapBuffers();
+			svcSleepThread(2000000000LL);
+			goto exit;
+		}
+		soc_initialized = 1;
 	}
-	soc_initialized = 1;
 
 	while (aptMainLoop()) /* Wait for WiFi; break when WiFiStatus is truthy */
 	{
@@ -679,6 +753,13 @@ int main(void)
 			hidCstickRead(&cstickPad);
 		}
 
+		/* The stop control uses only the top 18 px, above the Virtual Pad row. */
+		if (stop_button_touched(&touch, (keys & KEY_TOUCH) != 0))
+		{
+			stop_requested = true;
+			break;
+		}
+
 		packet_payload_input = transform_input_for_switch(
 			keys, circlePad, cstickPad, touch,
 			(keys & KEY_TOUCH) != 0, irrst_initialized, &settings);
@@ -785,12 +866,41 @@ int main(void)
 		}
 
 		if ((keys & KEY_START) && (keys & KEY_SELECT))
-			break ;
+			goto exit;
 
 		gspWaitForVBlank();
 	}
 
+	if (stop_requested)
+	{
+		send_release_command(socket_fd, server_ip);
+		if (socket_fd >= 0)
+		{
+			close(socket_fd);
+			socket_fd = -1;
+		}
+		clear_app_screens(&settings);
+		draw_app_string(&settings, 10, 10, "TRANSMISSION STOPPED");
+		draw_app_string(&settings, 10, 30, "Switch controller input released.");
+		draw_app_string(&settings, 10, 50, "Returning to setup menu...");
+		for (u32 stopped_frames = 0;
+			stopped_frames < 45 && aptMainLoop(); stopped_frames++)
+		{
+			u32 stop_keys;
+			hidScanInput();
+			stop_keys = hidKeysHeld();
+			if ((stop_keys & KEY_START) && (stop_keys & KEY_SELECT))
+				goto exit;
+			gfxFlushBuffers();
+			gspWaitForVBlank();
+			gfxSwapBuffers();
+		}
+		goto restart_menu;
+	}
+
 	exit:
+	if (socket_fd >= 0 && server_ip != NULL)
+		send_release_command(socket_fd, server_ip);
 
 // 	packet	packet_input;
 // 	packet_input.magic_number = 0;
