@@ -38,6 +38,13 @@ DATA		:=	data
 INCLUDES	:=	include
 GRAPHICS	:=	gfx
 GFXBUILD	:=	$(BUILD)
+
+# Small BGR8 photos are generated from the checked-in controller contact sheet.
+# The Python helper uses only the standard library (no Pillow/ImageMagick).
+PYTHON		?=	python3
+BGRFILES	:=	joycon.bgr dualsense.bgr xbox.bgr steam.bgr retro.bgr
+BGRDIR		:=	$(BUILD)/controller-images
+IMAGE_STAMP	:=	$(BUILD)/controller-images.stamp
 #ROMFS		:=	romfs
 #GFXBUILD	:=	$(ROMFS)/gfx
 
@@ -78,7 +85,8 @@ export TOPDIR	:=	$(CURDIR)
 
 export VPATH	:=	$(foreach dir,$(SOURCES),$(CURDIR)/$(dir)) \
 			$(foreach dir,$(GRAPHICS),$(CURDIR)/$(dir)) \
-			$(foreach dir,$(DATA),$(CURDIR)/$(dir))
+			$(foreach dir,$(DATA),$(CURDIR)/$(dir)) \
+			$(CURDIR)/$(BGRDIR)
 
 export DEPSDIR	:=	$(CURDIR)/$(BUILD)
 
@@ -121,13 +129,15 @@ export OFILES_SOURCES 	:=	$(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(SFILES:.s=.o)
 
 export OFILES_BIN	:=	$(addsuffix .o,$(BINFILES)) \
 			$(PICAFILES:.v.pica=.shbin.o) $(SHLISTFILES:.shlist=.shbin.o) \
-			$(addsuffix .o,$(T3XFILES))
+			$(addsuffix .o,$(T3XFILES)) \
+			$(BGRFILES:.bgr=.bgr.o)
 
 export OFILES := $(OFILES_BIN) $(OFILES_SOURCES)
 
 export HFILES	:=	$(PICAFILES:.v.pica=_shbin.h) $(SHLISTFILES:.shlist=_shbin.h) \
 			$(addsuffix .h,$(subst .,_,$(BINFILES))) \
-			$(GFXFILES:.t3s=.h)
+			$(GFXFILES:.t3s=.h) \
+			$(BGRFILES:.bgr=_bgr.h)
 
 export INCLUDE	:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
 			$(foreach dir,$(LIBDIRS),-I$(dir)/include) \
@@ -161,8 +171,16 @@ endif
 .PHONY: all clean
 
 #---------------------------------------------------------------------------------
-all: $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
+all: $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES) $(IMAGE_STAMP)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+
+$(IMAGE_STAMP): ../reference/incoming/gemini.png tools/prepare_controller_images.py | $(BUILD)
+	@mkdir -p $(BGRDIR)
+	@$(PYTHON) tools/prepare_controller_images.py --input ../reference/incoming/gemini.png --output $(BGRDIR)
+	@touch $@
+
+$(BGRFILES): $(IMAGE_STAMP)
+	@test -s "$(BGRDIR)/$@" || { echo "Missing generated controller image: $(BGRDIR)/$@"; exit 1; }
 
 $(BUILD):
 	@mkdir -p $@
@@ -215,6 +233,12 @@ $(OUTPUT).elf	:	$(OFILES)
 #---------------------------------------------------------------------------------
 	$(SILENTMSG) $(notdir $<)
 	$(bin2o)
+
+#---------------------------------------------------------------------------------
+%_bgr.h %.bgr.o : %.bgr
+#---------------------------------------------------------------------------------
+	@echo $(notdir $<)
+	@$(bin2o)
 
 #---------------------------------------------------------------------------------
 %.shbin.o %_shbin.h : %.shbin
