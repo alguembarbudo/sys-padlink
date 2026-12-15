@@ -24,10 +24,10 @@ static const padlink_virtual_pad_button_t padlink_virtual_pad_buttons[] =
     { 234,  18, 36, 26, SW_R,          "R"  },
     { 274,  18, 36, 26, SW_ZR,         "ZR" },
 
-    {  33,  60, 30, 28, SW_DPAD_UP,    "U"  },
-    {   3,  90, 30, 28, SW_DPAD_LEFT,  "L"  },
-    {  63,  90, 30, 28, SW_DPAD_RIGHT, "R"  },
-    {  33, 120, 30, 28, SW_DPAD_DOWN,  "D"  },
+    {  33,  60, 30, 28, SW_DPAD_UP,    "C"  },
+    {   3,  90, 30, 28, SW_DPAD_LEFT,  "E"  },
+    {  63,  90, 30, 28, SW_DPAD_RIGHT, "D"  },
+    {  33, 120, 30, 28, SW_DPAD_DOWN,  "B"  },
 
     { 257,  60, 30, 28, SW_X,          "X"  },
     { 225,  90, 30, 28, SW_Y,          "Y"  },
