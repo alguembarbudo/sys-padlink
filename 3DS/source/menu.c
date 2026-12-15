@@ -644,7 +644,8 @@ bool padlink_menu_run(padlink_settings_t *settings)
 				if (selected == 1)
 					apply_profile(settings, cycle_value(settings->profile, 3, -1));
 				else if (selected == 2)
-					settings->controller_skin = cycle_controller_skin(settings->controller_skin, -1);
+					settings->controller_skin = cycle_controller_skin(
+						settings->controller_skin, -1);
 				else if (selected == 4)
 					settings->touchscreen_right_stick = cycle_value(
 						settings->touchscreen_right_stick, 4, -1);
@@ -664,7 +665,8 @@ bool padlink_menu_run(padlink_settings_t *settings)
 				if (selected == 1)
 					apply_profile(settings, cycle_value(settings->profile, 3, 1));
 				else if (selected == 2)
-					settings->controller_skin = cycle_controller_skin(settings->controller_skin, 1);
+					settings->controller_skin = cycle_controller_skin(
+						settings->controller_skin, 1);
 				else if (selected == 4)
 					settings->touchscreen_right_stick = cycle_value(
 						settings->touchscreen_right_stick, 4, 1);
@@ -712,7 +714,8 @@ bool padlink_menu_run(padlink_settings_t *settings)
 						apply_profile(settings, cycle_value(settings->profile, 3, 1));
 						break;
 					case 2:
-						settings->controller_skin = cycle_controller_skin(settings->controller_skin, 1);
+						settings->controller_skin = cycle_controller_skin(
+						settings->controller_skin, 1);
 						break;
 					case 3:
 						editing_mapping = true;
