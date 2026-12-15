@@ -40,7 +40,7 @@ static const padlink_palette_t palettes[PADLINK_THEME_COUNT] =
 
 static const char *theme_names[PADLINK_THEME_COUNT] =
 {
-	"NINTENDO", "GAMECUBE", "LIGHT", "DARK", "OLED"
+	"NINTENDO", "GAMECUBE", "CLARO", "ESCURO", "OLED"
 };
 
 const padlink_palette_t *padlink_theme_get(u8 theme)
