@@ -307,18 +307,18 @@ static void draw_dashboard(const padlink_settings_t *settings,
 	draw_text_color_fit(screen, 18, 187, 210, &palette->muted, palette,
 		"PERFIL: %s", profile_names[settings->profile]);
 	draw_text_color_fit(screen, 18, 200, 210, &palette->muted, palette,
-		"BOTÕES: %s", settings->custom_mapping ? "PERSONAL." : "PADRAO");
+		"BOTÕES: %s", settings->custom_mapping ? "PERSONAL." : "PADRÃO");
 
 	draw_panel(settings, screen, 250, 31, 142, 177, "CONEXÃO");
 	draw_text_color(screen, 264, 65, &palette->positive, palette,
 		"NÃO INICIADA");
 	draw_text_color(screen, 264, 83, &palette->muted, palette,
-		"PRONTA P/ CONECTAR");
+		"PRONTA");
 	drawBoxScreen(screen, 263, 105, 116, 1,
 		palette->border.r, palette->border.g, palette->border.b);
 	draw_text(settings, screen, 264, 118, "PAD VIRTUAL");
 	draw_text_color(screen, 264, 135, &palette->muted, palette,
-		"SWITCH PRO");
+		"PRO SWITCH");
 	draw_text(settings, screen, 264, 158, "ENTRADA DIR.");
 	draw_text_color(screen, 264, 175, &palette->muted, palette,
 		"%s", touch_mode_name(settings->touchscreen_right_stick));
@@ -397,12 +397,12 @@ static void draw_main_menu(const padlink_settings_t *settings, int selected)
 
 	draw_card(settings, 1, selected, "PERFIL", profile);
 	draw_card(settings, 2, selected, "CONTROLE", skin);
-	draw_card(settings, 3, selected, "MAPEAMENTO", "EDITAR BOTOES");
+	draw_card(settings, 3, selected, "MAPEAMENTO", "EDITAR BOTÕES");
 	draw_card(settings, 4, selected, "ENTRADA DIR.", touch);
 	draw_card(settings, 5, selected, "TELA DO MENU", display);
 	draw_card(settings, 6, selected, "OCULTAR TELA", blackout);
 	draw_card(settings, 7, selected, "TEMA", theme);
-	draw_card(settings, 8, selected, "TESTE DE ENTRADA", "ABRIR TESTE");
+	draw_card(settings, 8, selected, "TESTE INPUT", "ABRIR TESTE");
 	draw_card(settings, 9, selected, "SALVAR AJUSTES", "SALVAR NO SD");
 	draw_card(settings, 10, selected, "ZONA MORTA", deadzone);
 	draw_card(settings, 11, selected, "SENSIBILIDADE", sensitivity);
@@ -464,19 +464,19 @@ static void draw_input_test(const padlink_settings_t *settings)
 		palette->accent.r, palette->accent.g, palette->accent.b);
 	draw_text(settings, GFX_BOTTOM, 9, 9, "TESTE DE ENTRADA");
 	draw_text_color_fit(GFX_BOTTOM, 9, 39, 302, &palette->muted, palette,
-		"BOTOES  A:%s B:%s X:%s Y:%s",
-		(keys & KEY_A) ? "SIM" : "--", (keys & KEY_B) ? "ON" : "--",
-		(keys & KEY_X) ? "ON" : "--", (keys & KEY_Y) ? "ON" : "--");
+		"BOTÕES  A:%s B:%s X:%s Y:%s",
+		(keys & KEY_A) ? "SIM" : "--", (keys & KEY_B) ? "SIM" : "--",
+		(keys & KEY_X) ? "SIM" : "--", (keys & KEY_Y) ? "SIM" : "--");
 	draw_text_color(GFX_BOTTOM, 9, 61, &palette->muted, palette,
 		"OMBROS  L:%s R:%s",
-		(keys & KEY_L) ? "ON" : "--", (keys & KEY_R) ? "ON" : "--");
+		(keys & KEY_L) ? "SIM" : "--", (keys & KEY_R) ? "SIM" : "--");
 	draw_text_color(GFX_BOTTOM, 9, 83, &palette->muted, palette,
 		"SISTEMA  INIC:%s SEL:%s",
-		(keys & KEY_START) ? "ON" : "--", (keys & KEY_SELECT) ? "ON" : "--");
+		(keys & KEY_START) ? "SIM" : "--", (keys & KEY_SELECT) ? "SIM" : "--");
 	draw_text_color(GFX_BOTTOM, 9, 105, &palette->muted, palette,
 		"D-PAD  C:%s B:%s E:%s D:%s",
-		(keys & KEY_DUP) ? "ON" : "--", (keys & KEY_DDOWN) ? "ON" : "--",
-		(keys & KEY_DLEFT) ? "ON" : "--", (keys & KEY_DRIGHT) ? "ON" : "--");
+		(keys & KEY_DUP) ? "SIM" : "--", (keys & KEY_DDOWN) ? "SIM" : "--",
+		(keys & KEY_DLEFT) ? "SIM" : "--", (keys & KEY_DRIGHT) ? "SIM" : "--");
 	snprintf(line, sizeof(line), "ANALÓGICO: %d / %d", circle.dx, circle.dy);
 	draw_text(settings, GFX_BOTTOM, 9, 135, "%s", line);
 	if (keys & KEY_TOUCH)
