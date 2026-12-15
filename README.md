@@ -34,11 +34,18 @@ The 3DS Makefile builds `padlink.3dsx` (and `padlink.smdh` metadata).
 
 ## Usage
 
-1. Make sure the Switch and 3DS are connected to the same local Wi-Fi network.
+1. Connect the Switch and 3DS to the same local network. They do not need to use the same Wi-Fi band: the 3DS uses 2.4 GHz, while the Switch may use 2.4 or 5 GHz.
 2. Boot the Switch with the sysmodule installed and enabled.
 3. Launch `padlink.3dsx` on the Nintendo 3DS.
 4. The client first checks `sdmc:/3ds/padlink.ini` and probes a valid configured Switch IP directly over unicast.
 5. If no static address is configured, the client uses UDP broadcast discovery. Put the Switch IPv4 address on the first line of `sdmc:/3ds/padlink.ini` to avoid relying on broadcast discovery.
+
+### Wi-Fi bands and routed networks
+
+- 2.4 GHz on the 3DS and 5 GHz on the Switch are compatible when the router bridges both bands to the same local network and permits client-to-client traffic.
+- Sys-PadLink first checks `sdmc:/3ds/padlink.ini` and contacts a configured Switch address directly using unicast. This can work across routed subnets/VLANs when the router allows UDP port `6000` in both directions.
+- Automatic discovery uses UDP broadcast and normally stays within one broadcast domain/subnet. For separated bands or VLANs, configure the Switch IPv4 address in `sdmc:/3ds/padlink.ini` instead of relying on broadcast discovery.
+- Guest Wi-Fi, AP/client isolation, or firewall rules that block communication between wireless clients can prevent the connection. Internet access and WAN port forwarding are not required.
 6. During transmission, tap **STOP TX** at the upper-right of the lower screen to send a release command and return to the setup menu without closing the app. `START + SELECT` remains an emergency app-exit shortcut.
 
 The client opens a native setup menu on the 3DS before initialising the network service. Use the D-Pad to move, A to confirm, and B to return from the button editor.
