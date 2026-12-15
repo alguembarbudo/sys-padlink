@@ -138,3 +138,19 @@
 - Automatic discovery remains broadcast-based and is normally limited to the local broadcast domain. Guest/client isolation can still block communication.
 - These changes do not alter protocol v1/v2, STOP TX, or START + SELECT behavior.
 - Rebuild and Azahar validation are pending.
+
+
+## 2026-12-15 — miniaturas transparentes e perfis individuais de Joy-Con
+
+- O preparador agora gera miniaturas BGRA8 com fundo cinza removido por máscara
+  conectada às bordas e suavização alfa; o framebuffer faz composição alfa sobre
+  o cartão do tema, sem retângulo cinza/branco atrás dos controles.
+- Adicionada arte raster própria do Switch Pro e miniaturas independentes para
+  Joy-Con esquerdo e direito, além do par Joy-Con existente.
+- A seleção passa a apresentar Switch Pro, Joy-Con, Joy-Con esquerdo, Joy-Con
+  direito, DualSense, Xbox, Steam Deck e Retro.
+- Os IDs antigos de 0 a 5 foram mantidos para preservar configurações já salvas;
+  os novos Joy-Con individuais usam IDs 6 e 7.
+- Os perfis de controle não alteram pacotes UDP, descoberta, STOP TX ou
+  START + SELECT.
+- Compilação 3DS e validação visual no Azahar ainda pendentes.
