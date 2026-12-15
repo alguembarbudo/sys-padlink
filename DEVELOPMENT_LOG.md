@@ -94,3 +94,12 @@
 - O botão ocupa os 18 pixels superiores da tela inferior para não conflitar com as hitboxes do Virtual Pad.
 - START + SELECT continua como atalho de saída do aplicativo.
 - Build e validação no Switch/Azahar ainda pendentes.
+
+
+## 2026-12-15 — Sysmodule startup diagnostics
+
+- Moved BSD/socket initialization ahead of optional HID/Hiddbg setup.
+- Removed fatal startup aborts for HID initialization failures; those errors are recorded while UDP diagnostics continue whenever the socket service is available.
+- Added explicit startup result logging for SM, socket, SetSys, HID, and Hiddbg.
+- Build the diagnostic NSP with \`DEFINES=-DDEBUG\` to write \`sdmc:/sys-padlink-debug.log\`.
+- Functional Switch/Azahar validation remains pending; no runtime success is claimed.
