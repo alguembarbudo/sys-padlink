@@ -468,9 +468,8 @@ int main(void)
 		if ((keys & KEY_START) && (keys & KEY_SELECT))
 			goto exit;
 
-		gfxFlushBuffers();
+		/* The waiting notice is static; do not swap an undrawn backbuffer. */
 		gspWaitForVBlank();
-		gfxSwapBuffers();
 	}
 
 	socket_fd = open_socket(PORT);
