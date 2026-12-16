@@ -105,6 +105,7 @@ fn main() {
     println!("Procurando o receptor na porta {PORT}...");
 
     let mut sent_packets: u64 = 0;
+    let mut received_acks: u64 = 0;
     let mut send_errors: u32 = 0;
     let mut last_input_state: Option<(u32, i16, i16)> = None;
 
@@ -137,6 +138,8 @@ fn main() {
                 }
             } else if datagram == DISCOVERY_ACK {
                 last_ack = now;
+                received_acks = received_acks.saturating_add(1);
+                println!("ACK recebidos={received_acks}");
             }
         }
 
