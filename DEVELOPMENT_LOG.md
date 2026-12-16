@@ -422,3 +422,13 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Commit `047a5e0`: heap do sysmodule reduzido a 8 MiB (alinhado a 2 MiB) e override forte de `__nx__rrt0_initialize_version` adicionado para repetir a obtenção da versão Horizon até `set:sys` responder, preservando o caminho HBL quando uma versão é fornecida pelo loader.
 - O bridge C mantém sua leitura própria do firmware para configurar a versão ABI do libnx (`hosversionSet`) antes de chamar `hiddbg`.
 - **Status:** revisão estática e alteração remota concluídas; build/inspeção local e novo teste físico ainda pendentes. Não declarar a hipótese do heap como causa confirmada até o próximo resultado no console.
+
+## Inspeção NSP após correção do heap/runtime sysmodule — 16/12/2026
+- O usuário forneceu a saída de `tools/inspect_nsp.py` para o artefato local `target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp`.
+- Tamanho: 69.276 bytes.
+- SHA-256: `4f907de052002158786cec05b89fa5b52635e1d6b570ddee7311ff4b94f5d94b`.
+- PFS0 contém `main` NSO0 (68.224 bytes) e `main.npdm` (956 bytes).
+- Inspeção confirmou NPDM estruturalmente válido: nome `3DSWITCH`, ID `0x430000000000ACDC`, perfil de sysmodule, pool partition 2, FAC apenas SdCard, serviços `bsd:s`, `fsp-srv`, `hid:dbg`, `set:sys` e 17 SVCs, incluindo `ExitProcess`.
+- Resultado do inspetor: PFS0, NSO0 e NPDM passaram.
+- **Limite da validação:** a saída fornecida não inclui o transcript do `git pull` nem do comando de build; portanto, o histórico registra a existência e a inspeção válida do artefato, mas não afirma separadamente o resultado textual desses comandos. O inspetor também não valida boot2 nem execução em console.
+- Próxima etapa: instalar esse artefato exato, identificado pelo SHA-256 acima, como ExeFS do sysmodule, reiniciar com `boot2.flag` e verificar se o controle aparece e se algum log é criado.
