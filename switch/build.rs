@@ -72,13 +72,13 @@ fn main() {
         .file("src/bsd_freestanding.c")
         // The freestanding target has no PT_TLS segment. The local BSD module
         // uses process-global status values and is confined to the main thread.
-        .flag("-D__thread=")
         .flag("-D__SWITCH__")
         .flag("-march=armv8-a+crc+crypto")
         .flag("-mtune=cortex-a57")
         .flag("-mtp=soft")
         .flag("-fPIC")
-        .flag("-ftls-model=local-exec")
+        .flag("-ffunction-sections")
+        .flag("-fdata-sections")
         .warnings(true)
         .compile("3dswitch_hiddbg_bridge");
 
