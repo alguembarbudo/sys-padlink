@@ -50,7 +50,6 @@ fn main() {
     // Checkpoint: antes do botão A, nenhuma API de rede foi chamada.
     let mut start_network = false;
     while apt.main_loop() {
-        frames = frames.saturating_add(1);
         hid.scan_input();
         if hid.keys_down().contains(KeyPad::A) {
             start_network = true;
