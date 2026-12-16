@@ -43,7 +43,11 @@
 #include "kernel/shmem.h"
 #include "kernel/rwlock.h"
 #include "sf/sessionmgr.h"
+// The public header exposes these per-thread values; flatten declarations
+// for this single-thread freestanding receiver before defining their storage.
+#define __thread
 #include "services/bsd.h"
+#undef __thread
 #include "runtime/hosversion.h"
 
 typedef struct BsdSelectTimeval {
