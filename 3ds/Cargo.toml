@@ -5,5 +5,5 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-ctru = { package = "ctru-rs", version = "0.7.1" }
+ctru = { package = "ctru-rs", version = "0.7.1", git = "https://github.com/rust3ds/ctru-rs" }
 dswitch-protocol = { path = "../protocol" }
