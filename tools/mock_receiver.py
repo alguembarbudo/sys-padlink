@@ -48,7 +48,7 @@ def main() -> None:
             packets += 1
 
             state = (packet_type, buttons, right_x, right_y, left_x, left_y)
-            if state != last_state or packets % 60 == 0:
+            if state != last_state or packets % 12 == 0:
                 print(
                     f"Pacotes={packets} tipo=0x{packet_type:02X} "
                     f"botoes=0x{buttons:08X} "
@@ -59,6 +59,10 @@ def main() -> None:
 
             if packets % 12 == 0:
                 sock.sendto(DISCOVERY_ACK, address)
+                print(
+                    f"ACK enviado #{packets} para {address[0]}:{address[1]}",
+                    flush=True,
+                )
     except KeyboardInterrupt:
         print("\nMock receiver encerrado.", flush=True)
     finally:
