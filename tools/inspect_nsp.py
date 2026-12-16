@@ -192,6 +192,18 @@ def parse_npdm(npdm: bytes) -> None:
         f"flags=0x{acid_fs_flags:016X}"
     )
 
+    acid_sac_offset = u32(npdm, acid_body + 0x128)
+    acid_sac_size = u32(npdm, acid_body + 0x12C)
+    acid_kac_offset = u32(npdm, acid_body + 0x130)
+    acid_kac_size = u32(npdm, acid_body + 0x134)
+    need(acid_sac_offset + acid_sac_size <= acid_size,
+         "ACID SAC ultrapassa o bloco ACID")
+    need(acid_kac_offset + acid_kac_size <= acid_size,
+         "ACID KAC ultrapassa o bloco ACID")
+    need(acid_kac_size % 4 == 0, "tamanho KAC ACID não é múltiplo de 4")
+    acid_block = npdm[acid_offset:acid_offset + acid_size]
+    acid_kac = acid_block[acid_kac_offset:acid_kac_offset + acid_kac_size]
+
     aci = npdm[aci_offset:aci_offset + aci_size]
     need(len(aci) >= 0x40, "ACI0 menor que seu cabeçalho")
     need(aci[:4] == b"ACI0", f"magic ACI0 inválido: {aci[:4]!r}")
@@ -209,11 +221,18 @@ def parse_npdm(npdm: bytes) -> None:
     print(f"  ACI0 FAC: version={fs_version}, flags=0x{fs_flags:016X}")
 
     accessed, hosted = parse_services(aci, svc_offset, svc_size)
+    acid_accessed, acid_hosted = parse_services(
+        acid_block, acid_sac_offset, acid_sac_size
+    )
     print(f"  Serviços acessados: {', '.join(sorted(accessed)) or '(nenhum)'}")
     print(f"  Serviços hospedados: {', '.join(sorted(hosted)) or '(nenhum)'}")
+    need(acid_accessed == accessed and acid_hosted == hosted,
+         "ACID SAC e ACI0 SAC divergem nos serviços")
 
     need(kac_offset + kac_size <= len(aci), "kernel access control ACI0 fora dos limites")
     need(kac_size % 4 == 0, "tamanho KAC não é múltiplo de 4")
+    aci_kac = aci[kac_offset:kac_offset + kac_size]
+    need(acid_kac == aci_kac, "ACID KAC e ACI0 KAC divergem")
     words = [u32(aci, kac_offset + pos) for pos in range(0, kac_size, 4)]
     syscall_ids: set[int] = set()
     kernel_versions: list[str] = []
