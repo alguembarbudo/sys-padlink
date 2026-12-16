@@ -24,6 +24,8 @@
  */
 
 #define NX_SERVICE_ASSUME_NON_DOMAIN
+// libnx declares its last-BSD-status values as TLS. This target has no PT_TLS.
+#define __thread
 #include <errno.h>
 #include <string.h>
 
@@ -43,6 +45,7 @@
 #include "sf/sessionmgr.h"
 #include "services/bsd.h"
 #include "runtime/hosversion.h"
+#undef __thread
 
 typedef struct BsdSelectTimeval {
     struct timeval tv;
@@ -51,6 +54,10 @@ typedef struct BsdSelectTimeval {
 
 Result g_bsdResult;
 int g_bsdErrno;
+
+int switch_bsd_last_errno(void) {
+    return g_bsdErrno;
+}
 
 static Service g_bsdSrv;
 static Service g_bsdMonitor;
