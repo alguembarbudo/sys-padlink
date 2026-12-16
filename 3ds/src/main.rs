@@ -50,6 +50,7 @@ fn main() {
     // Checkpoint: antes do botão A, nenhuma API de rede foi chamada.
     let mut start_network = false;
     while apt.main_loop() {
+        frames = frames.saturating_add(1);
         hid.scan_input();
         if hid.keys_down().contains(KeyPad::A) {
             start_network = true;
@@ -104,10 +105,14 @@ fn main() {
     println!("Conecte o Switch e o 3DS na mesma rede Wi-Fi.");
     println!("Procurando o receptor na porta {PORT}...");
 
+    let mut frames: u64 = 0;
+    let mut discovery_requests: u64 = 0;
     let mut sent_packets: u64 = 0;
     let mut received_acks: u64 = 0;
+    let mut receive_errors: u32 = 0;
     let mut send_errors: u32 = 0;
     let mut last_input_state: Option<(u32, i16, i16)> = None;
+    let mut last_status = Instant::now();
 
     while apt.main_loop() {
         hid.scan_input();
@@ -124,22 +129,43 @@ fn main() {
         }
 
         if server.is_none() && now >= next_discovery {
-            let _ = socket.send_to(DISCOVERY_REQUEST, (Ipv4Addr::BROADCAST, PORT));
+            match socket.send_to(DISCOVERY_REQUEST, (Ipv4Addr::BROADCAST, PORT)) {
+                Ok(_) => {
+                    discovery_requests = discovery_requests.saturating_add(1);
+                    if discovery_requests == 1 || discovery_requests % 5 == 0 {
+                        println!("Descobertas UDP enviadas={discovery_requests}");
+                    }
+                }
+                Err(error) => println!("ERRO UDP descoberta: {error}"),
+            }
             next_discovery = now + Duration::from_millis(700);
         }
 
-        if let Ok((length, source)) = socket.recv_from(&mut receive_buffer) {
-            let datagram = &receive_buffer[..length];
-            if datagram == DISCOVERY_RESPONSE {
-                if let SocketAddr::V4(address) = source {
-                    server = Some(SocketAddrV4::new(*address.ip(), PORT));
+        match socket.recv_from(&mut receive_buffer) {
+            Ok((length, source)) => {
+                let datagram = &receive_buffer[..length];
+                if datagram == DISCOVERY_RESPONSE {
+                    if let SocketAddr::V4(address) = source {
+                        server = Some(SocketAddrV4::new(*address.ip(), PORT));
+                        last_ack = now;
+                        println!("Receptor encontrado: {}:{}", address.ip(), address.port());
+                    }
+                } else if datagram == DISCOVERY_ACK {
                     last_ack = now;
-                    println!("Receptor encontrado: {}", address.ip());
+                    received_acks = received_acks.saturating_add(1);
+                } else {
+                    receive_errors = receive_errors.saturating_add(1);
+                    println!(
+                        "UDP inesperado recebido de {source}: {length} bytes"
+                    );
                 }
-            } else if datagram == DISCOVERY_ACK {
-                last_ack = now;
-                received_acks = received_acks.saturating_add(1);
-                println!("ACK recebidos={received_acks}");
+            }
+            Err(error)
+                if error.kind() == std::io::ErrorKind::WouldBlock
+                    || error.kind() == std::io::ErrorKind::TimedOut => {}
+            Err(error) => {
+                receive_errors = receive_errors.saturating_add(1);
+                println!("ERRO UDP recepcao #{receive_errors}: {error}");
             }
         }
 
@@ -163,23 +189,24 @@ fn main() {
 
             let packet = InputPacket::from_3ds_input(keys, circle_pad).encode();
             match socket.send_to(&packet, address) {
-                Ok(length) => {
-                    sent_packets = sent_packets.saturating_add(1);
-                    if sent_packets == 1 || sent_packets % 12 == 0 {
-                        println!(
-                            "UDP enviados={sent_packets}, ultimo_datagrama={length} bytes"
-                        );
-                    }
-                }
+                Ok(_) => sent_packets = sent_packets.saturating_add(1),
                 Err(error) => {
                     send_errors = send_errors.saturating_add(1);
                     if send_errors == 1 || send_errors % 30 == 0 {
-                        println!(
-                            "ERRO UDP envio #{send_errors}: {error}"
-                        );
+                        println!("ERRO UDP envio #{send_errors}: {error}");
                     }
                 }
             }
+        }
+
+        if last_status.elapsed() >= Duration::from_secs(1) {
+            let peer = server
+                .map(|address| address.to_string())
+                .unwrap_or_else(|| "procurando".to_string());
+            println!(
+                "STATUS UDP: frames={frames} descobertas={discovery_requests} tx={sent_packets} ack={received_acks} erros_tx={send_errors} erros_rx={receive_errors} peer={peer}"
+            );
+            last_status = Instant::now();
         }
 
         gfx.wait_for_vblank();
