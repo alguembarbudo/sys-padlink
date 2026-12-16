@@ -129,7 +129,6 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - O código do `cargo-nx` foi inspecionado: `handle_nsp_format` chama `Npdm::into_npdm(..., AcidBehavior::Empty)`, que grava 0x100 bytes de assinatura ACID zerados. O verificador sinaliza isso sem confundir estrutura válida com assinatura Nintendo válida.
 - A ferramenta não instala nem altera o NSP e não substitui testes de aceitação pelo firmware. Execução local pendente.
 
-
 ## Identificação do PFS0 como substituição ExeFS — 16/12/2026
 - Inspecionado o código de `cargo-nx`: `handle_nsp_format` cria uma pasta `exefs` contendo somente `main` e `main.npdm`, e chama `Pfs0::from_directory(...)`/`write_pfs0(...)`. Portanto, o arquivo de extensão `.nsp` gerado é um PFS0 ExeFS, não um NSP de título com NCA/CNMT.
 - A documentação oficial do loader do Atmosphère descreve PFS0 como substituição completa de ExeFS em `/atmosphere/contents/<program id>/exefs.nsp`, e também documenta substituição de arquivos `main`/`main.npdm` em `/exefs/`.
@@ -236,8 +235,7 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 ## Build do heartbeat UDP corrigido no cliente 3DS — 16/12/2026
 - Após atualizar até `c78debc`, `cargo test -p dswitch-protocol` passou: 3 testes, 0 falhas.
 - `cargo 3ds build -p dswitch-3ds --release` concluiu com sucesso; SMDH e 3DSX gerados.
-- Artefato: `target/armv6k-nintendo-3ds/release/dswitch-3ds.3dsx`, 469 KiB.
-- SHA-256: `bfd24d098a51c929e9593b3b09be4a162621e09b3aa0d6824b35b4316f3fe25d`.
+- Artefato: `target/armv6k-nintendo-3ds/release/dswitch-3ds.3dsx`, 469 KiB.- SHA-256: `bfd24d098a51c929e9593b3b09be4a162621e09b3aa0d6824b35b4316f3fe25d`.
 - O build valida que o heartbeat/diagnóstico compila, mas o comportamento contínuo de envio/ACK ainda depende de novo teste no Azahar e no mock atualizado.
 
 
@@ -379,3 +377,13 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Corrigido também um erro de ciclo de vida: anteriormente, qualquer falha do BSD/UDP chamava `hiddbg_bridge_shutdown()`, removendo um controle virtual que já tivesse sido anexado. Agora o controller permanece anexado enquanto a rede tenta inicializar novamente a cada segundo; uma falha de rede não apaga mais a evidência/estado do HDLS.
 - Commits: `f2e2cb7` (etapas + confirmação HDLS), `873015e` (retry de boot2 e preservação do controle durante retry de rede).
 - **Build e teste físico pendentes.** Próximo passo: `git pull --ff-only`, rebuild do Switch e inspector. No teste físico, verificar se o controle aparece mesmo antes de abrir o 3DS; depois verificar `3dswitch-rust.log` para identificar a etapa e Result se não aparecer.
+
+## Build e validação estrutural após verificação HDLS — 16/12/2026
+- O usuário atualizou o checkout local até o commit `0f94d64` com `git pull --ff-only`.
+- `cargo nx build -p dswitch-switch --release` concluiu com sucesso; compilação release finalizada em 1,68 s e PFS0 gerado com `main` e `main.npdm`.
+- `tools/inspect_nsp.py` aprovou as verificações estruturais de PFS0, NSO0 e NPDM.
+- O NPDM confirma nome `3DSWITCH`, Program ID `0x430000000000ACDC`, ApplicationType `system`, permissões de filesystem somente SdCard, serviços `bsd:s`, `fsp-srv`, `hid:dbg`, `set:sys` e 17 SVCs autorizadas, incluindo `ExitProcess`.
+- Artefato local: `target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp`, 67.920 bytes.
+- SHA-256: `e5a86af5d385e3f4b584a20f049fa545e6bddadf0557b92b4a9a21017330467f`.
+- **Status:** build e validação estrutural confirmados pelo usuário. Ainda não há resultado de boot/teste físico desta versão nem confirmação de que HDLS anexou o controle.
+- Próximo teste: fazer backup do `exefs.nsp` atual no SD, substituí-lo por este artefato, manter `flags/boot2.flag` ativo durante o teste, reiniciar o Switch e verificar o controle virtual antes de abrir o cliente 3DS. Consultar `sdmc:/3dswitch-rust.log` para a etapa/Result de hiddbg se o controle não aparecer.
