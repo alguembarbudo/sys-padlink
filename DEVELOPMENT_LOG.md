@@ -27,7 +27,8 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 ## Testes
 - Revisão estática das APIs `ctru-rs`, `nx`, `libnx hiddbg` e do formato do pacote concluída.
 - Identificado e evitado o caminho `UdpSocket::bind` da crate `nx`, que não retorna um socket após o bind na versão examinada.
-- Compilação cruzada e teste em hardware ainda não executados nesta etapa.
+- **16/12/2026: `cargo test -p dswitch-protocol` executado com sucesso no ambiente Windows/MSYS2. 3 testes passaram, 0 falharam.** Testes: escala/limite do Circle Pad, rejeição de magic/tamanho incorretos e round-trip do pacote de 25 bytes.
+- Compilação cruzada do cliente 3DS e receptor Switch, assim como testes nos consoles, ainda pendentes.
 
 ## Revisão estática final — 16/12/2026
 - Corrigida a ordem de inicialização: SM permanece ativo enquanto `setsys`, `hiddbg` e BSD sockets estão em uso.
@@ -40,10 +41,8 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - O primeiro `cargo test -p 3dswitch-protocol` revelou que nomes de pacotes Cargo não podem começar com dígito.
 - Renomeados os pacotes para `dswitch-protocol`, `dswitch-3ds` e `dswitch-switch`.
 - Atualizados os aliases de dependência, imports Rust e comandos de compilação no README.
-- O erro foi identificado na validação inicial dos manifests; ainda é necessário executar novamente os testes com Cargo.
 
 ## Correção da origem ctru-rs — 16/12/2026
 - O Cargo confirmou que o pacote `ctru-rs` não está disponível no índice crates.io.
 - Verificado o manifesto upstream: pacote `ctru-rs` versão `0.7.1`, biblioteca Rust `ctru`.
 - Dependência do cliente 3DS alterada para buscar a versão `0.7.1` diretamente do repositório oficial `rust3ds/ctru-rs`.
-- Próxima verificação: repetir `cargo test -p dswitch-protocol` após atualizar o clone local.
