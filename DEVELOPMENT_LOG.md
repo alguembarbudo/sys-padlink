@@ -443,3 +443,15 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Commits: `ce6ca14` (inicializador oficial), `8720fcf` (permissão NPDM), `39e0b1a` (inspetor).
 - **Estado:** alteração remota concluída; build local, inspeção do novo NSP e teste físico ainda pendentes. A hipótese de permissões insuficientes do heap é plausível e agora coberta pelo caminho padrão da crate, mas ainda não está confirmada como causa única.
 - Próximo passo: atualizar a branch, compilar e rodar `tools/inspect_nsp.py`; confirmar que o inspector lista 18 SVCs com `SetMemoryPermission (0x02)`; só então instalar e testar o novo artefato no Switch.
+
+
+## Build e inspeção após correção do inicializador de heap — 16/12/2026
+- Para preservar o checkout local anterior, que estava em outra branch e continha alterações locais, foi criado um clone separado em `C:\\Users\\dias\\sys-padlink-3dswitch-rust`, diretamente da branch `prototype/3dswitch-rust`.
+- Commit compilado: `1734cd715cad62460750759ef449d6a9d8391938`.
+- O usuário executou `cargo nx build -p dswitch-switch --release` a partir de `switch/`; o perfil release terminou com sucesso e o empacotador gerou `target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp`.
+- `tools/inspect_nsp.py` passou integralmente: PFS0, NSO0 e NPDM.
+- O NPDM lista **18 SVCs**, incluindo `SetMemoryPermission (0x02)`, `SetHeapSize`, `QueryMemory` e `ExitProcess`. Program ID `0x430000000000ACDC`, ApplicationType `system`, pool partition 2, FAC restrito a SdCard e serviços `bsd:s`, `fsp-srv`, `hid:dbg`, `set:sys`.
+- Artefato: `target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp`, 69.472 bytes.
+- SHA-256: `e1180cca5a2893ea4caf333c74f2cf1550527e0a28180fc3a39fc95f233fe8c4`.
+- **Estado:** build e validação estrutural confirmados pelo usuário. O inspetor não valida carregamento pelo boot2 nem execução no Switch físico; o novo teste de hardware permanece pendente.
+- Próximo passo: fazer backup do `exefs.nsp` atual, instalar exatamente este artefato em `sdmc:/atmosphere/contents/430000000000ACDC/exefs.nsp`, manter `flags/boot2.flag` ativo para o teste e reiniciar. Verificar primeiro se o controle virtual aparece e, depois, se `sdmc:/3dswitch-rust.log` é criado.
