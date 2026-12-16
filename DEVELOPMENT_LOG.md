@@ -87,3 +87,12 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Removida a vinculação direta de `libc.a`, que puxava newlib sem os seus hooks de inicialização. `libsysbase.a` também permanece fora; `libgcc.a` continua no grupo de link.
 - As opções de compilação C agora seguem o modelo Switch do devkitPro para TLS/PIC (`-mtp=soft`, `-fPIC`, `-ftls-model=local-exec`).
 - **Validação local do novo link ainda pendente.** Não instalar o NSP nem considerar o receptor funcional até que o build conclua e o artefato seja revisado.
+
+
+## Adaptação BSD sem segmento TLS — 16/12/2026
+- A compilação de validação revelou que o objeto `bsd.o` do `libnx.a` contém os símbolos `g_bsdResult` e `g_bsdErrno` como TLS (`STT_TLS`), mas o alvo Rust freestanding não gera um segmento `PT_TLS`.
+- Adicionada `switch/src/bsd_freestanding.c`, adaptação do módulo BSD do libnx (fonte upstream fixada em `switchbrew/libnx`, revisão `846b36ed45ee65afaafc683edc77cb115b58c689`). Os dois estados passam a ser globais e o ciclo de inicialização/finalização é direto, sem o contador/mutex de `ServiceGuard`.
+- Essa adaptação depende de uma condição explícita: todas as chamadas BSD devem permanecer na thread principal. O receptor atual cumpre isso: inicializa a rede uma vez e executa recebimento, envio e encerramento no fluxo de `main()`.
+- A ponte lê o erro BSD por `switch_bsd_last_errno()`, evitando referência direta a um símbolo TLS no objeto da ponte.
+- `build.rs` compila o módulo adaptado com seções por função/dados e remove `bsd.o` e `switch_crt0.o` apenas da cópia privada de `libnx.a`. A instalação original do devkitPro permanece intacta.
+- `libc.a` e `libsysbase.a` continuam fora da linkedição. A nova compilação do receptor ainda precisa ser executada; nenhuma geração de NSP foi presumida.
