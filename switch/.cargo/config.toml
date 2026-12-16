@@ -1,0 +1,5 @@
+# Build only the core Rust libraries supported by the Switch freestanding target.
+# Keep this scoped to switch/ so it does not alter the Nintendo 3DS build.
+[unstable]
+build-std = ["core", "alloc"]
+build-std-features = ["compiler-builtins-mem"]
