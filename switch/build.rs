@@ -61,7 +61,6 @@ fn main() {
     }
 
     let libc_lib = find_library_dir(&compiler, "libc.a");
-    let sysbase_lib = find_library_dir(&compiler, "libsysbase.a");
     let libgcc_lib = find_library_dir(&compiler, "libgcc.a");
 
     cc::Build::new()
@@ -113,18 +112,16 @@ fn main() {
         panic!("switch_crt0.o ainda está presente na cópia filtrada de libnx.a");
     }
 
-    // GCC's sysbase.specs normally supplies this support-library group.
-    // Rust uses rust-lld directly, so reproduce the group explicitly.
-    // The group resolves libnx <-> libsysbase <-> newlib dependencies.
+    // Rust uses rust-lld directly, so link the newlib C helpers and libgcc
+    // explicitly. The network bridge uses raw BSD service calls and does not
+    // pull the devoptab/libsysbase POSIX socket layer.
     println!("cargo:rustc-link-search=native={}", out_dir.display());
     println!("cargo:rustc-link-search=native={}", libnx_lib.display());
     println!("cargo:rustc-link-search=native={}", libc_lib.display());
-    println!("cargo:rustc-link-search=native={}", sysbase_lib.display());
     println!("cargo:rustc-link-search=native={}", libgcc_lib.display());
     println!("cargo:rustc-link-arg=--start-group");
     println!("cargo:rustc-link-arg=-lnx_nocrt0");
     println!("cargo:rustc-link-arg=-lc");
-    println!("cargo:rustc-link-arg=-lsysbase");
     println!("cargo:rustc-link-arg=-lgcc");
     println!("cargo:rustc-link-arg=--end-group");
     println!("cargo:rerun-if-changed=src/hiddbg_bridge.c");
