@@ -387,3 +387,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - SHA-256: `e5a86af5d385e3f4b584a20f049fa545e6bddadf0557b92b4a9a21017330467f`.
 - **Status:** build e validação estrutural confirmados pelo usuário. Ainda não há resultado de boot/teste físico desta versão nem confirmação de que HDLS anexou o controle.
 - Próximo teste: fazer backup do `exefs.nsp` atual no SD, substituí-lo por este artefato, manter `flags/boot2.flag` ativo durante o teste, reiniciar o Switch e verificar o controle virtual antes de abrir o cliente 3DS. Consultar `sdmc:/3dswitch-rust.log` para a etapa/Result de hiddbg se o controle não aparecer.
+
+## Teste físico após build com verificação HDLS — 16/12/2026
+- O usuário instalou no SD o artefato gerado com SHA-256 `e5a86af5d385e3f4b584a20f049fa545e6bddadf0557b92b4a9a21017330467f`, manteve `flags/boot2.flag` e reiniciou o Switch.
+- O console iniciou sem crash, porém **o controle virtual não apareceu** na tela de controles.
+- O resultado confirma apenas que o sysmodule não provocou o crash de boot anterior; não confirma sucesso do `hiddbg`.
+- A revisão do fluxo contra libnx e sys-botbase confirma que `FullKey3`, interface Bluetooth, work buffer alinhado de 0x1000 bytes e a sequência attach/set-state correspondem ao padrão HDLS utilizado por projetos existentes.
+- Próxima evidência necessária: conteúdo (ou ausência) de `sdmc:/3dswitch-rust.log`. O código atual registra tentativa, etapa HDLS e Result; isso permitirá distinguir falha em SM, set:sys, hid:dbg, criação do work buffer, attach do dispositivo, publicação do estado ou verificação.
+- Não iniciar ainda o cliente 3DS nem fazer outro rebuild sem obter esse diagnóstico.
