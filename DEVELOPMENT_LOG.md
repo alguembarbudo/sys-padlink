@@ -168,3 +168,11 @@
 - NSP compilado com sucesso na worktree isolada `sys-padlink-qol-test`.
 - Validação completa no Switch confirmada: nenhum controle virtual no boot sem transmissão; anexação no primeiro pacote válido; liberação imediata por STOP TX; liberação automática após 3 segundos sem entradas; retorno após suspensão/retomada, com nova anexação somente quando chegam entradas do 3DS.
 - Revisão de robustez: a expiração da lease agora é verificada em toda iteração do loop, mesmo quando chegam datagramas UDP de diagnóstico ou inválidos; recompilação e confirmação em hardware desta última alteração pendentes.
+
+## 2026-12-16 — PSC opcional para descoberta UDP
+
+- A inicialização do sysmodule não encerra mais quando o registro no PSC falha.
+- O servidor UDP continua iniciando sempre que o serviço de sockets consegue inicializar e associar a porta 6000.
+- O PSC permanece responsável pela integração de eventos de suspensão/retomada quando disponível; sem ele, o loop de rede continua ativo e mantém a recuperação do socket por erro.
+- A alteração evita que uma falha independente no serviço de energia impeça o 3DS de descobrir o Switch.
+- Alteração estática revisada; build e teste no Switch ainda pendentes.
