@@ -455,3 +455,14 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - SHA-256: `e1180cca5a2893ea4caf333c74f2cf1550527e0a28180fc3a39fc95f233fe8c4`.
 - **Estado:** build e validação estrutural confirmados pelo usuário. O inspetor não valida carregamento pelo boot2 nem execução no Switch físico; o novo teste de hardware permanece pendente.
 - Próximo passo: fazer backup do `exefs.nsp` atual, instalar exatamente este artefato em `sdmc:/atmosphere/contents/430000000000ACDC/exefs.nsp`, manter `flags/boot2.flag` ativo para o teste e reiniciar. Verificar primeiro se o controle virtual aparece e, depois, se `sdmc:/3dswitch-rust.log` é criado.
+
+
+## Confirmação de timestamp do artefato de heap — 16/12/2026
+- Após questionamento sobre possível artefato antigo (build anterior por volta de 19:03), o usuário verificou os timestamps no clone separado `C:\Users\dias\sys-padlink-3dswitch-rust`.
+- Relógio local na verificação: `2026-12-16 19:33:42 -0300`.
+- `switch/src/main.rs` modificado às `19:24:01.021 -0300`; `switch/Cargo.toml` às `19:24:00.999 -0300`.
+- Executável Switch atualizado às `19:24:34.080 -0300`; PFS0 `dswitch-switch.nsp` atualizado às `19:24:34.125 -0300`.
+- Tamanho do NSP: 69.472 bytes. SHA-256 recalculado pelo usuário: `e1180cca5a2893ea4caf333c74f2cf1550527e0a28180fc3a39fc95f233fe8c4`, idêntico ao valor da inspeção estrutural.
+- Conclusão: timestamp e hash confirmam que o artefato inspecionado foi gerado após o build das 19:24, e não é o arquivo antigo das 19:03. O build e a inspeção já haviam terminado com códigos 0 na saída anterior.
+- Nota: a primeira linha do comando de timestamp continha um caractere invisível/extra antes da atribuição de `repo`; o shell manteve a variável correta da sessão anterior, como demonstrado pelos caminhos absolutos e timestamps retornados.
+- Teste físico no Switch continua pendente.
