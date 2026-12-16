@@ -1,7 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <poll.h>
+#define PADLINK_IDLE_TIMEOUT_MS 3000
 #include "protocol.h"
+#include "power.h"
 #include "utils.h"
 
 #define INNER_HEAP_SIZE 0x80000
@@ -19,7 +22,6 @@ bool					hiddbg_initialized = false;
 bool					work_buffer_attached = false;
 bool					virtual_device_ready = false;
 bool					socket_service_initialized = false;
-static bool				hid_service_initialized = false;
 Result					hiddbg_setup_result = 0;
 
 // Work memory
@@ -63,9 +65,9 @@ static Result				udp_last_apply_result;
 static int					udp_last_ack_errno;
 static bool v2_sequence_initialized = false;
 static u16 v2_last_sequence = 0;
+static u64 last_input_ticks = 0;
 static Result sm_init_result = 0;
 static Result setsys_init_result = 0;
-static Result hid_init_result = 0;
 static bool sm_service_initialized = false;
 static Result hiddbg_init_result = 0;
 static Result socket_init_result = 0;
@@ -199,10 +201,15 @@ static bool handle_diagnostic_command(const u8 *data, ssize_t size)
 	{
 		if (!virtual_device_ready)
 		{
-			snprintf(response, sizeof(response),
-				"PADLINK_TEST_B attached=0 set_rc=NOT_READY");
-			send_diagnostic_reply(response);
-			return true;
+			state_rc = attach_virtual_controller();
+			if (R_FAILED(state_rc))
+			{
+				snprintf(response, sizeof(response),
+					"PADLINK_TEST_B attached=0 set_rc=0x%08X",
+					(unsigned int)state_rc);
+				send_diagnostic_reply(response);
+				return true;
+			}
 		}
 		attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
 			session_id, controller_handle, &attached);
@@ -211,6 +218,8 @@ static bool handle_diagnostic_command(const u8 *data, ssize_t size)
 		test_state.packet_type = HAS_BUTTONS;
 		test_state.payload.keys = HidNpadButton_B;
 		state_rc = apply_device_state(sizeof(packet), test_state);
+		if (R_SUCCEEDED(state_rc))
+			last_input_ticks = armGetSystemTick();
 		snprintf(response, sizeof(response),
 			"PADLINK_TEST_B attached=%u attach_rc=0x%08X set_rc=0x%08X",
 			attached ? 1U : 0U, (unsigned int)attached_rc,
@@ -222,11 +231,8 @@ static bool handle_diagnostic_command(const u8 *data, ssize_t size)
 	if (size == (ssize_t)(sizeof("PADLINK_RELEASE") - 1)
 		&& memcmp(data, "PADLINK_RELEASE", sizeof("PADLINK_RELEASE") - 1) == 0)
 	{
-		test_state.magic_number = MAGIC_NUMBER;
-		test_state.packet_size = sizeof(packet);
-		test_state.packet_type = HAS_BUTTONS;
-		test_state.payload.keys = 0;
-		state_rc = apply_device_state(sizeof(packet), test_state);
+		state_rc = release_virtual_controller();
+		last_input_ticks = 0;
 		snprintf(response, sizeof(response),
 			"PADLINK_RELEASE set_rc=0x%08X", (unsigned int)state_rc);
 		send_diagnostic_reply(response);
@@ -272,26 +278,18 @@ void __appInit(void)
 		setsysExit();
 	}
 
-	hid_init_result = hidInitialize();
-	if (R_SUCCEEDED(hid_init_result))
+	/* Hiddbg is used directly for the virtual controller. The sysmodule
+	 * does not need a foreground HID session across sleep transitions. */
+	hiddbg_init_result = hiddbgInitialize();
+	hiddbg_initialized = R_SUCCEEDED(hiddbg_init_result);
+	hiddbg_setup_result = hiddbg_init_result;
+	if (hiddbg_initialized)
 	{
-		hid_service_initialized = true;
-		hiddbg_init_result = hiddbgInitialize();
-		hiddbg_initialized = R_SUCCEEDED(hiddbg_init_result);
-		hiddbg_setup_result = hiddbg_init_result;
-		if (hiddbg_initialized)
-		{
-			workmem = aligned_alloc(0x1000, workmem_size);
-			if (workmem)
-				init_flag = 1;
-			else
-				hiddbg_setup_result = 1;
-		}
-	}
-	else
-	{
-		hiddbg_init_result = hid_init_result;
-		hiddbg_setup_result = hid_init_result;
+		workmem = aligned_alloc(0x1000, workmem_size);
+		if (workmem)
+			init_flag = 1;
+		else
+			hiddbg_setup_result = 1;
 	}
 
 #ifdef DEBUG
@@ -300,12 +298,15 @@ void __appInit(void)
 		debug_sd_mount_result = fsdevMountSdmc();
 #endif
 
+	/* Register with PSC while service-manager initialization is active. */
+	power_init();
 	if (sm_service_initialized)
 		smExit();
 }
 
 void __appExit(void)
 {
+	power_exit();
 	if (virtual_device_ready)
 	{
 		hiddbgDetachHdlsVirtualDevice(controller_handle);
@@ -318,8 +319,6 @@ void __appExit(void)
 	}
 	if (hiddbg_initialized)
 		hiddbgExit();
-	if (hid_service_initialized)
-		hidExit();
 	if (socket_service_initialized)
 		socketExit();
 
@@ -336,6 +335,7 @@ void __appExit(void)
 int main(int argc, char *argv[])
 {
 	int init_result;
+	u64 next_recovery_ns = 0;
 
 #ifdef DEBUG
 	arq = fopen("sdmc:/sys-padlink-debug.log", "w");
@@ -347,8 +347,6 @@ int main(int argc, char *argv[])
 		fprintf(arq, "socketInitialize=0x%08X initialized=%u\n",
 			(unsigned int)socket_init_result, socket_service_initialized ? 1U : 0U);
 		fprintf(arq, "setsysInitialize=0x%08X\n", (unsigned int)setsys_init_result);
-		fprintf(arq, "hidInitialize=0x%08X initialized=%u\n",
-			(unsigned int)hid_init_result, hid_service_initialized ? 1U : 0U);
 		fprintf(arq, "hiddbgInitialize=0x%08X initialized=%u\n",
 			(unsigned int)hiddbg_init_result, hiddbg_initialized ? 1U : 0U);
 		fprintf(arq, "fsInitialize=0x%08X sdmcMount=0x%08X\n",
@@ -361,6 +359,18 @@ int main(int argc, char *argv[])
 	}
 #endif
 
+	/* PSC improves sleep/wake handling, but it must not gate UDP discovery.
+	 * The network server remains useful when PSC registration is unavailable. */
+	if (!power_is_ready())
+	{
+#ifdef DEBUG
+		if (arq != NULL)
+		{
+			fprintf(arq, "WARN: PSC registration unavailable; continuing with UDP.\n");
+			fflush(arq);
+		}
+#endif
+	}
 	/* Start UDP diagnostics even when Hiddbg/work-buffer setup failed. */
 	init_result = init_all();
 	if (init_result != 0)
@@ -391,22 +401,89 @@ int main(int argc, char *argv[])
 		u8				receive_buffer[64];
 		packet			new_device_state;
 
-		/* sockaddr length is an in/out parameter: reset it for every peer. */
-		cliaddr_len = sizeof(cliaddr);
-		n = recvfrom(socket_fd, receive_buffer, sizeof(receive_buffer), 0,
-			(struct sockaddr *)&cliaddr, &cliaddr_len);
-		if (n < 0)
+		struct pollfd socket_poll;
+		int poll_result;
+		u64 now_ns;
+
+		/* PSC is serviced before networking; while asleep it waits for PSC. */
+		power_process_event();
+		if (power_take_resume_request())
 		{
+			power_prepare_resume();
+			next_recovery_ns = 0;
+		}
+		/* Only recover the UDP socket after wake. Controller creation is lazy. */
+		if (socket_fd < 0)
+		{
+			now_ns = armTicksToNs(armGetSystemTick());
+			if (now_ns >= next_recovery_ns)
+			{
+				power_try_recover();
+				next_recovery_ns = now_ns + 2000000000ULL;
+			}
+		}
+
+		/* Check the input lease even while unrelated or malformed UDP
+		 * datagrams keep poll() from timing out. */
+		if ((virtual_device_ready || work_buffer_attached) && last_input_ticks != 0)
+		{
+			now_ns = armTicksToNs(armGetSystemTick() - last_input_ticks);
+			if (now_ns >= (u64)PADLINK_IDLE_TIMEOUT_MS * 1000000ULL)
+			{
+				Result idle_rc = release_virtual_controller();
+				if (R_SUCCEEDED(idle_rc))
+					last_input_ticks = 0;
+				else
+					last_input_ticks = armGetSystemTick();
+				print_to_file(arq, "idle disconnect: rc=0x%08X\n", (unsigned int)idle_rc);
+			}
+		}
+		socket_poll.fd = socket_fd;
+		socket_poll.events = POLLIN;
+		socket_poll.revents = 0;
+		poll_result = poll(&socket_poll, socket_fd >= 0 ? 1 : 0, 100);
+		if (poll_result < 0)
+		{
+			if (errno == EINTR)
+				continue ;
 #ifdef DEBUG
 			if (arq != NULL)
 			{
-				fprintf(arq, "recvfrom failed errno=%d\n", errno);
+				fprintf(arq, "poll failed errno=%d; recreating UDP socket\n", errno);
 				fflush(arq);
 			}
 #endif
-			if (errno == EINTR)
+			power_drop_socket();
+			next_recovery_ns = 0;
+			continue ;
+		}
+		if (poll_result == 0)
+			continue ;
+		if (socket_poll.revents & (POLLERR | POLLHUP | POLLNVAL))
+		{
+			power_drop_socket();
+			next_recovery_ns = 0;
+			continue ;
+		}
+		if ((socket_poll.revents & POLLIN) == 0)
+			continue ;
+		cliaddr_len = sizeof(cliaddr);
+		n = recvfrom(socket_fd, receive_buffer, sizeof(receive_buffer), MSG_DONTWAIT,
+			(struct sockaddr *)&cliaddr, &cliaddr_len);
+		if (n < 0)
+		{
+			if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)
 				continue ;
-			break ;
+#ifdef DEBUG
+			if (arq != NULL)
+			{
+				fprintf(arq, "recvfrom failed errno=%d; recreating UDP socket\n", errno);
+				fflush(arq);
+			}
+#endif
+			power_drop_socket();
+			next_recovery_ns = 0;
+			continue ;
 		}
 		if (n == 0)
 			continue ;
@@ -452,6 +529,9 @@ int main(int argc, char *argv[])
 			}
 
 			udp_input_packets_received++;
+			/* Arm the lease even if Hiddbg fails while applying this packet;
+			 * otherwise a partially attached controller could remain forever. */
+			last_input_ticks = armGetSystemTick();
 			apply_result = (int)apply_device_state_v2((int)n, state);
 			udp_last_apply_result = (Result)apply_result;
 
@@ -477,8 +557,10 @@ int main(int argc, char *argv[])
 			bool attached = false;
 			Result attached_rc;
 
-			attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
-				session_id, controller_handle, &attached);
+			attached_rc = hiddbg_setup_result;
+			if (virtual_device_ready)
+				attached_rc = hiddbgIsHdlsVirtualDeviceAttached(
+					session_id, controller_handle, &attached);
 			response_size = snprintf(discovery_response, sizeof(discovery_response),
 				"Sinal recebido! r=%lu i=%lu b=%lu a=%lu p=%u at=%u arc=%08X",
 				(unsigned long)udp_datagrams_received,
@@ -537,9 +619,13 @@ int main(int argc, char *argv[])
 		// }
 
 		{
-			int apply_result = (int)apply_device_state((int)n, new_device_state);
+			int apply_result;
 			char response[128];
 
+			if (new_device_state.magic_number == MAGIC_NUMBER
+				&& new_device_state.packet_size == (u16)n)
+				last_input_ticks = armGetSystemTick();
+			apply_result = (int)apply_device_state((int)n, new_device_state);
 			udp_last_apply_result = (Result)apply_result;
 			snprintf(response, sizeof(response),
 				"PADLINK_INPUT rc=0x%08X keys=0x%08X",

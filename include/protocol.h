@@ -129,6 +129,8 @@ typedef char padlink_packet_v2_ack_size_check[
 
 Result	init_all(void);
 void	finalize(void);
+Result	attach_virtual_controller(void);
+Result	release_virtual_controller(void);
 Result	apply_device_state(int packet_size, packet new_device_state);
 Result apply_device_state_v2(int packet_size, packet_v2 new_device_state);
 

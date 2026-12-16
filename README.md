@@ -46,7 +46,7 @@ The 3DS Makefile builds `padlink.3dsx` (and `padlink.smdh` metadata).
 - Sys-PadLink first checks `sdmc:/3ds/padlink.ini` and contacts a configured Switch address directly using unicast. This can work across routed subnets/VLANs when the router allows UDP port `6000` in both directions.
 - Automatic discovery uses UDP broadcast and normally stays within one broadcast domain/subnet. For separated bands or VLANs, configure the Switch IPv4 address in `sdmc:/3ds/padlink.ini` instead of relying on broadcast discovery.
 - Guest Wi-Fi, AP/client isolation, or firewall rules that block communication between wireless clients can prevent the connection. Internet access and WAN port forwarding are not required.
-6. During transmission, tap **STOP TX** at the upper-right of the lower screen to send a release command and return to the setup menu without closing the app. `START + SELECT` remains an emergency app-exit shortcut.
+During transmission, tap **STOP TX** at the upper-right of the lower screen to send a release command and return to the setup menu without closing the app. `START + SELECT` remains an emergency app-exit shortcut.
 
 The client opens a native setup menu on the 3DS before initialising the network service. Use the D-Pad to move, A to confirm, and B to return from the button editor.
 
@@ -75,7 +75,9 @@ The client opens a native setup menu on the 3DS before initialising the network 
 ## Status
 
 - Experimental project; the protocol v2 path and new 3DS input/telemetry features still require build and hardware/emulator validation.
-- The virtual Pro Controller is created when the Switch sysmodule boots.
+- The Switch sysmodule starts without a virtual controller. The virtual Pro Controller attaches on the first valid input and is released by STOP TX or after 3 seconds without valid input.
+- After sleep/wake, PSC recovery reopens the UDP socket; the controller is recreated only when the 3DS sends input again.
+- The PSC + on-demand-controller QOL path passed Switch validation: attach on first valid input, immediate release on STOP TX, 3-second idle release, and reconnect after sleep/wake. A follow-up now checks lease expiry on every event-loop iteration, including during unrelated UDP traffic; that final robustness change still awaits rebuild and hardware confirmation.
 - The Old 3DS has no built-in C-Stick; use Touch Stick or Virtual Pad for right-stick input.
 - The connection screen reports 3DS battery percentage, Wi-Fi signal strength, and top-screen LCD brightness when the relevant system services support those readings.
 - UDP protocol v2 uses sequenced input packets and binary acknowledgements while retaining the legacy v1 receiver for compatibility. See docs/PROTOCOL_V2.md.

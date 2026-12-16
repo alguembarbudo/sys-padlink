@@ -154,3 +154,25 @@
 - Os perfis de controle não alteram pacotes UDP, descoberta, STOP TX ou
   START + SELECT.
 - Compilação 3DS e validação visual no Azahar ainda pendentes.
+
+
+## 2026-12-16 — PSC e controle virtual sob demanda
+
+- Portado para branch separada o ciclo PSC de suspensão/retomada anteriormente compilado e testado localmente.
+- O módulo participa do PSC, destaca o controle antes de dormir e reabre o socket UDP após despertar.
+- O controle virtual e o work buffer Hiddbg são anexados somente quando chega um pacote de entrada válido.
+- O despertar não recria o controle automaticamente; a primeira entrada válida após a retomada faz a anexação sob demanda.
+- `PADLINK_RELEASE` neutraliza e libera o controle virtual e o work buffer.
+- Um timeout de 3 segundos sem entradas válidas libera o controle após desconexão inesperada.
+- O loop mantém poll finito de 100 ms para atender PSC e verificar inatividade; os formatos UDP v1/v2 e o ACK v2 permanecem inalterados.
+- NSP compilado com sucesso na worktree isolada `sys-padlink-qol-test`.
+- Validação completa no Switch confirmada: nenhum controle virtual no boot sem transmissão; anexação no primeiro pacote válido; liberação imediata por STOP TX; liberação automática após 3 segundos sem entradas; retorno após suspensão/retomada, com nova anexação somente quando chegam entradas do 3DS.
+- Revisão de robustez: a expiração da lease agora é verificada em toda iteração do loop, mesmo quando chegam datagramas UDP de diagnóstico ou inválidos; recompilação e confirmação em hardware desta última alteração pendentes.
+
+## 2026-12-16 — PSC opcional para descoberta UDP
+
+- A inicialização do sysmodule não encerra mais quando o registro no PSC falha.
+- O servidor UDP continua iniciando sempre que o serviço de sockets consegue inicializar e associar a porta 6000.
+- O PSC permanece responsável pela integração de eventos de suspensão/retomada quando disponível; sem ele, o loop de rede continua ativo e mantém a recuperação do socket por erro.
+- A alteração evita que uma falha independente no serviço de energia impeça o 3DS de descobrir o Switch.
+- Alteração estática revisada; build e teste no Switch ainda pendentes.
