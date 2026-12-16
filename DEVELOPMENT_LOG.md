@@ -231,3 +231,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Removido o incremento indevido do loop pré-rede; permanece uma única incrementação dentro do loop de rede, depois da declaração de `frames`.
 - Revisado o arquivo publicado: duas ocorrências de `while apt.main_loop()`, exatamente uma ocorrência de incremento, localizada no segundo loop (rede).
 - Commit corretivo: `e47c9ee`. O cliente precisa ser recompilado; nenhum resultado de build foi presumido.
+
+
+## Build do heartbeat UDP corrigido no cliente 3DS — 16/12/2026
+- Após atualizar até `c78debc`, `cargo test -p dswitch-protocol` passou: 3 testes, 0 falhas.
+- `cargo 3ds build -p dswitch-3ds --release` concluiu com sucesso; SMDH e 3DSX gerados.
+- Artefato: `target/armv6k-nintendo-3ds/release/dswitch-3ds.3dsx`, 469 KiB.
+- SHA-256: `bfd24d098a51c929e9593b3b09be4a162621e09b3aa0d6824b35b4316f3fe25d`.
+- O build valida que o heartbeat/diagnóstico compila, mas o comportamento contínuo de envio/ACK ainda depende de novo teste no Azahar e no mock atualizado.
