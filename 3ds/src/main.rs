@@ -90,8 +90,10 @@ fn main() {
         show_error_and_wait(&apt, &gfx, "UDP broadcast", error);
         return;
     }
-    if let Err(error) = socket.set_read_timeout(Some(Duration::from_millis(1))) {
-        show_error_and_wait(&apt, &gfx, "UDP timeout", error);
+    // Keep the game loop non-blocking: input packets must continue even
+    // when no discovery response or ACK is waiting in the receive queue.
+    if let Err(error) = socket.set_nonblocking(true) {
+        show_error_and_wait(&apt, &gfx, "UDP non-blocking", error);
         return;
     }
 
