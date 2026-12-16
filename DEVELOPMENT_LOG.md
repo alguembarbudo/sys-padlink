@@ -247,3 +247,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Substituído o timeout de leitura por `UdpSocket::set_nonblocking(true)`. O loop já trata `WouldBlock` como ausência normal de dados; assim a leitura não deve impedir o envio contínuo de controles.
 - Alteração publicada em `3ds/src/main.rs` no commit `f1d4a7b`.
 - Build e teste no Azahar ainda pendentes; esta é uma correção baseada na análise do fluxo, não um resultado de runtime confirmado.
+
+
+## Transmissão UDP contínua e botões confirmados no Azahar — 16/12/2026
+- Após ativar `UdpSocket::set_nonblocking(true)`, o usuário confirmou que o mock recebeu continuamente 216 datagramas válidos do cliente Azahar, sem voltar à situação de apenas um pacote.
+- O mock enviou ACKs nos pacotes 12, 24, 36, ... 216, confirmando o fluxo contínuo de recepção e envio de confirmações pelo PC.
+- Foram observadas mudanças reais nos campos de botões, incluindo `0x00000001`, `0x00000002`, `0x00000003` e `0x00001000`; isso comprova a chegada de diferentes estados de entrada.
+- Os eixos do Circle Pad permaneceram em `(0,0)` em todas as linhas fornecidas. O analógico ainda precisa de um teste dedicado.
+- Status: descoberta, envio contínuo de pacotes, mudanças de botões e ACKs do mock confirmados no Azahar. Comunicação com o mock não comprova ainda o controle virtual no Switch físico.
