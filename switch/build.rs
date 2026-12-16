@@ -17,6 +17,27 @@ fn find_tool(root: &PathBuf, relative: &str, fallback: &str) -> PathBuf {
     PathBuf::from(fallback)
 }
 
+fn find_library_dir(compiler: &PathBuf, library: &str) -> PathBuf {
+    let output = Command::new(compiler)
+        .arg(format!("-print-file-name={library}"))
+        .output()
+        .unwrap_or_else(|error| panic!("Não foi possível localizar {library}: {error}"));
+
+    if !output.status.success() {
+        panic!("O compilador falhou ao localizar {library}");
+    }
+
+    let resolved = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    let path = PathBuf::from(&resolved);
+    if resolved == library || !path.is_file() {
+        panic!("Biblioteca {library} não encontrada pelo compilador (resposta: {resolved})");
+    }
+
+    path.parent()
+        .expect("Caminho da biblioteca sem diretório pai")
+        .to_path_buf()
+}
+
 fn main() {
     let devkitpro = env::var("DEVKITPRO")
         .expect("DEVKITPRO precisa apontar para a instalação do devkitPro");
@@ -39,8 +60,12 @@ fn main() {
         panic!("Headers ou bibliotecas libnx não encontrados em DEVKITPRO");
     }
 
+    let libc_lib = find_library_dir(&compiler, "libc.a");
+    let sysbase_lib = find_library_dir(&compiler, "libsysbase.a");
+    let libgcc_lib = find_library_dir(&compiler, "libgcc.a");
+
     cc::Build::new()
-        .compiler(compiler)
+        .compiler(compiler.clone())
         .archiver(archiver.clone())
         .include(libnx_include)
         .file("src/hiddbg_bridge.c")
@@ -52,8 +77,7 @@ fn main() {
 
     // The Rust nx runtime already defines the Switch entrypoint (_start).
     // libnx.a also contains switch_crt0.o, which defines a second _start.
-    // Build a private copy without that one CRT object, leaving all libnx APIs
-    // used by the C bridge available to the final linker.
+    // Build a private copy without that one CRT object; never alter devkitPro.
     let out_dir = PathBuf::from(
         env::var_os("OUT_DIR").expect("Cargo não definiu OUT_DIR"),
     );
@@ -89,9 +113,20 @@ fn main() {
         panic!("switch_crt0.o ainda está presente na cópia filtrada de libnx.a");
     }
 
+    // GCC's sysbase.specs normally supplies this support-library group.
+    // Rust uses rust-lld directly, so reproduce the group explicitly.
+    // The group resolves libnx <-> libsysbase <-> newlib dependencies.
     println!("cargo:rustc-link-search=native={}", out_dir.display());
     println!("cargo:rustc-link-search=native={}", libnx_lib.display());
+    println!("cargo:rustc-link-search=native={}", libc_lib.display());
+    println!("cargo:rustc-link-search=native={}", sysbase_lib.display());
+    println!("cargo:rustc-link-search=native={}", libgcc_lib.display());
+    println!("cargo:rustc-link-arg=--start-group");
     println!("cargo:rustc-link-arg=-lnx_nocrt0");
+    println!("cargo:rustc-link-arg=-lc");
+    println!("cargo:rustc-link-arg=-lsysbase");
+    println!("cargo:rustc-link-arg=-lgcc");
+    println!("cargo:rustc-link-arg=--end-group");
     println!("cargo:rerun-if-changed=src/hiddbg_bridge.c");
     println!("cargo:rerun-if-changed={}", libnx_archive.display());
     println!("cargo:rerun-if-env-changed=DEVKITPRO");
