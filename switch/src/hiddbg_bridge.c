@@ -1,11 +1,13 @@
 #include <switch.h>
+#include <switch/services/bsd.h>
+#include <switch/runtime/devices/socket.h>
+#include <switch/runtime/hosversion.h>
 
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
-#include <unistd.h>
 
 static HiddbgHdlsSessionId g_session;
 static HiddbgHdlsHandle g_controller;
@@ -17,7 +19,24 @@ static bool g_controller_ready;
 static u8 g_work_buffer[0x1000] __attribute__((aligned(0x1000)));
 
 static int g_udp_socket = -1;
-static bool g_socket_ready;
+static bool g_bsd_ready;
+
+// Default BSD transfer-memory requirements are 0x234000 bytes. Keep a
+// page-aligned buffer in static storage so bsdInitialize does not allocate it
+// through the newlib/devoptab allocator.
+static u8 g_bsd_tmem[0x240000] __attribute__((aligned(0x1000)));
+
+static u32 switch_bsd_version(void) {
+    if (hosversionBefore(3, 0, 0)) return 1;
+    if (hosversionBefore(4, 0, 0)) return 2;
+    if (hosversionBefore(5, 0, 0)) return 3;
+    if (hosversionBefore(6, 0, 0)) return 4;
+    if (hosversionBefore(8, 0, 0)) return 5;
+    if (hosversionBefore(9, 0, 0)) return 6;
+    if (hosversionBefore(13, 0, 0)) return 7;
+    if (hosversionBefore(16, 0, 0)) return 8;
+    return 9;
+}
 
 int32_t hiddbg_bridge_init(void) {
     Result rc;
@@ -114,32 +133,33 @@ void hiddbg_bridge_shutdown(void) {
 }
 
 int32_t switch_net_init(void) {
-    SocketInitConfig config = *socketGetDefaultInitConfig();
-    config.bsd_service_type = BsdServiceType_System;
-    config.num_bsd_sessions = 3;
+    BsdInitConfig config = *bsdGetDefaultInitConfig();
+    config.version = switch_bsd_version();
+    config.tmem_buffer = g_bsd_tmem;
+    config.tmem_buffer_size = sizeof(g_bsd_tmem);
 
-    Result rc = socketInitialize(&config);
+    Result rc = bsdInitialize(&config, 3, BsdServiceType_System);
     if (R_FAILED(rc)) {
         return (int32_t)rc;
     }
-    g_socket_ready = true;
+    g_bsd_ready = true;
 
-    g_udp_socket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    g_udp_socket = bsdSocket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (g_udp_socket < 0) {
-        int error = errno;
-        socketExit();
-        g_socket_ready = false;
-        return -error;
+        int error = g_bsdErrno;
+        bsdExit();
+        g_bsd_ready = false;
+        return error > 0 ? -error : -1;
     }
 
-    int flags = fcntl(g_udp_socket, F_GETFL, 0);
-    if (flags < 0 || fcntl(g_udp_socket, F_SETFL, flags | O_NONBLOCK) < 0) {
-        int error = errno;
-        close(g_udp_socket);
+    int flags = bsdFcntl(g_udp_socket, F_GETFL, 0);
+    if (flags < 0 || bsdFcntl(g_udp_socket, F_SETFL, flags | O_NONBLOCK) < 0) {
+        int error = g_bsdErrno;
+        bsdClose(g_udp_socket);
         g_udp_socket = -1;
-        socketExit();
-        g_socket_ready = false;
-        return -error;
+        bsdExit();
+        g_bsd_ready = false;
+        return error > 0 ? -error : -1;
     }
 
     struct sockaddr_in local = {0};
@@ -147,13 +167,13 @@ int32_t switch_net_init(void) {
     local.sin_port = htons(6000);
     local.sin_addr.s_addr = htonl(INADDR_ANY);
 
-    if (bind(g_udp_socket, (const struct sockaddr *)&local, sizeof(local)) < 0) {
-        int error = errno;
-        close(g_udp_socket);
+    if (bsdBind(g_udp_socket, (const struct sockaddr *)&local, sizeof(local)) < 0) {
+        int error = g_bsdErrno;
+        bsdClose(g_udp_socket);
         g_udp_socket = -1;
-        socketExit();
-        g_socket_ready = false;
-        return -error;
+        bsdExit();
+        g_bsd_ready = false;
+        return error > 0 ? -error : -1;
     }
 
     return 0;
@@ -165,13 +185,13 @@ int32_t switch_net_recv(
     uint32_t *source_ip,
     uint16_t *source_port
 ) {
-    if (!g_socket_ready || g_udp_socket < 0) {
+    if (!g_bsd_ready || g_udp_socket < 0) {
         return -ENOTCONN;
     }
 
     struct sockaddr_in source = {0};
     socklen_t source_length = sizeof(source);
-    ssize_t received = recvfrom(
+    ssize_t received = bsdRecvFrom(
         g_udp_socket,
         buffer,
         capacity,
@@ -181,10 +201,11 @@ int32_t switch_net_recv(
     );
 
     if (received < 0) {
-        if (errno == EAGAIN || errno == EWOULDBLOCK) {
+        int error = g_bsdErrno;
+        if (error == EAGAIN || error == EWOULDBLOCK) {
             return 0;
         }
-        return -errno;
+        return error > 0 ? -error : -1;
     }
 
     *source_ip = ntohl(source.sin_addr.s_addr);
@@ -198,7 +219,7 @@ int32_t switch_net_send(
     uint32_t destination_ip,
     uint16_t destination_port
 ) {
-    if (!g_socket_ready || g_udp_socket < 0) {
+    if (!g_bsd_ready || g_udp_socket < 0) {
         return -ENOTCONN;
     }
 
@@ -207,7 +228,7 @@ int32_t switch_net_send(
     destination.sin_port = htons(destination_port);
     destination.sin_addr.s_addr = htonl(destination_ip);
 
-    ssize_t sent = sendto(
+    ssize_t sent = bsdSendTo(
         g_udp_socket,
         data,
         length,
@@ -217,18 +238,19 @@ int32_t switch_net_send(
     );
 
     if (sent < 0) {
-        return -errno;
+        int error = g_bsdErrno;
+        return error > 0 ? -error : -1;
     }
     return (size_t)sent == length ? 0 : -EIO;
 }
 
 void switch_net_shutdown(void) {
     if (g_udp_socket >= 0) {
-        close(g_udp_socket);
+        bsdClose(g_udp_socket);
         g_udp_socket = -1;
     }
-    if (g_socket_ready) {
-        socketExit();
-        g_socket_ready = false;
+    if (g_bsd_ready) {
+        bsdExit();
+        g_bsd_ready = false;
     }
 }
