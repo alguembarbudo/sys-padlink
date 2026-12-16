@@ -115,6 +115,7 @@ fn main() {
     let mut last_status = Instant::now();
 
     while apt.main_loop() {
+        frames = frames.saturating_add(1);
         hid.scan_input();
         let keys = hid.keys_held().bits();
         let now = Instant::now();
