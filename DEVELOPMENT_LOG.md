@@ -33,3 +33,10 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 1. Compilar o pacote de protocolo e o cliente 3DS.
 2. Compilar o NSP do Switch.
 3. Corrigir qualquer erro real de compilação antes de iniciar os testes de rede e do controle virtual.
+
+## Revisão estática final — 16/12/2026
+- Corrigida a ordem de inicialização: SM permanece ativo enquanto `setsys`, `hiddbg` e BSD sockets estão em uso.
+- Corrigida a comparação das mensagens de descoberta no cliente 3DS.
+- Corrigido o alias da dependência: pacote `ctru-rs`, biblioteca/import `ctru`.
+- O script de build agora procura também os executáveis `.exe` do devkitPro no Windows.
+- Compilação cruzada e execução em hardware ainda pendentes; nenhum resultado de build foi presumido.
