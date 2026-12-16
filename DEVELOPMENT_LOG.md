@@ -307,3 +307,14 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Nenhuma dessas duas SVCs constava no NPDM anterior. A ausência de `QueryMemory` é a primeira divergência cronológica e é uma causa direta compatível com o erro observado; `GetInfo` também precisa ser autorizada para completar o startup.
 - Adicionadas `QueryMemory` e `GetInfo` em `switch/Cargo.toml`. O inspector passou a nomear e exigir ambas as capacidades KAC.
 - **Estado:** correção publicada para novo build e inspeção estrutural. Ainda não há confirmação de boot no Switch; manter `flags/boot2.flag` removido até validar o próximo NPDM e revisar o novo teste.
+
+
+## Build do receiver com SVCs de inicialização corrigidas — 16/12/2026
+- O usuário atualizou até `c63d6a6` e executou `cargo nx build -p dswitch-switch --release`; build concluído com sucesso.
+- `tools/inspect_nsp.py` passou integralmente: PFS0, NSO0 e NPDM estruturalmente válidos.
+- NPDM declara 16 SVCs, incluindo agora `QueryMemory (0x06)` e `GetInfo (0x29)`, necessárias no startup de `nx 0.6.0`.
+- ACID FAC e ACI0 FAC continuam com `0x0000000000200000` (somente SdCard); ApplicationType=system; Program ID `0x430000000000ACDC`; serviços e KAC ACID/ACI0 coerentes.
+- Artefato local: `target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp`, 67.203 bytes.
+- SHA-256: `433de064609687cb32436318f7e6fd003fbbf02c677876367efbcdbfeaf12667`.
+- Uma sequência invisível antes do primeiro `export` foi rejeitada pelo Bash, mas o script continuou e o build/inspector concluíram com sucesso; `DEVKITPRO` estava disponível no ambiente efetivo.
+- Próximo passo: teste controlado de boot com este novo PFS0, mantendo autostart desativado até substituir o artefato antigo e reativá-lo deliberadamente. Não declarar correção de runtime até confirmação no console.
