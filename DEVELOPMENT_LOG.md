@@ -299,3 +299,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Ajustado o verificador para exigir o offset ACID FAC exato `0x240` e o tamanho exato `0x2C` emitidos pelo Linkle utilizado por `cargo-nx`.
 - O offset considera os 0x100 bytes da assinatura ACID mais a estrutura `Acid` completa de 0x140 bytes (incluindo a chave pública NCA); a validação anterior só exigia um limite inferior mais permissivo.
 - A mudança é somente no verificador. O próximo rebuild do Switch já incluirá a nova capacidade `program_type = "system"`; em seguida, o NPDM gerado deve passar pela versão endurecida do inspector.
+
+
+## Correção das SVCs exigidas pelo startup de nx 0.6.0 — 16/12/2026
+- O primeiro boot do sysmodule encerrou com Atmosphère `2168-0008 (0x10A8)`, correspondente a `UndefinedSystemCall`.
+- Revisada a sequência do runtime `aarch64-switch-rs/nx` na tag `0.6.0`: `__nx_rrt0_entry` chama `svc::query_memory` (SVC `0x06`) antes de entrar em `normal_entry()`; depois, `vmem::initialize()` consulta os limites de memória via `svc::get_info` (SVC `0x29`) antes de chamar o `main()` do projeto.
+- Nenhuma dessas duas SVCs constava no NPDM anterior. A ausência de `QueryMemory` é a primeira divergência cronológica e é uma causa direta compatível com o erro observado; `GetInfo` também precisa ser autorizada para completar o startup.
+- Adicionadas `QueryMemory` e `GetInfo` em `switch/Cargo.toml`. O inspector passou a nomear e exigir ambas as capacidades KAC.
+- **Estado:** correção publicada para novo build e inspeção estrutural. Ainda não há confirmação de boot no Switch; manter `flags/boot2.flag` removido até validar o próximo NPDM e revisar o novo teste.
