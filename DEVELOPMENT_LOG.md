@@ -53,3 +53,9 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Corrigido o `PATH` da sessão para incluir `/opt/devkitpro/devkitARM/bin`; confirmado `arm-none-eabi-gcc` devkitARM 16.1.0.
 - **Compilação de release do pacote `dswitch-3ds` concluída com sucesso em 16/12/2026.** Artefatos gerados: `target/armv6k-nintendo-3ds/release/dswitch-3ds.3dsx` e `target/armv6k-nintendo-3ds/release/dswitch-3ds.smdh`.
 - O cliente ainda não foi executado/testado em hardware 3DS; a compilação do receptor Switch permanece pendente.
+
+## Ferramenta de build do Switch — 16/12/2026
+- Instalado `cargo-nx` v0.2.0 e confirmado `aarch64-none-elf-gcc` do devkitA64 v16.1.0.
+- A primeira chamada `cargo nx build --path switch --release` foi rejeitada porque essa versão da ferramenta não possui a opção `--path`; o código da versão instalada define `-p/--package` para selecionar o nome do pacote.
+- Comando corrigido para `cargo nx build -p dswitch-switch --release`, executado a partir da raiz do workspace.
+- **A compilação do receptor Switch ainda não foi executada com o comando corrigido.**
