@@ -96,3 +96,8 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - A ponte lê o erro BSD por `switch_bsd_last_errno()`, evitando referência direta a um símbolo TLS no objeto da ponte.
 - `build.rs` compila o módulo adaptado com seções por função/dados e remove `bsd.o` e `switch_crt0.o` apenas da cópia privada de `libnx.a`. A instalação original do devkitPro permanece intacta.
 - `libc.a` e `libsysbase.a` continuam fora da linkedição. A nova compilação do receptor ainda precisa ser executada; nenhuma geração de NSP foi presumida.
+
+## Inclusões explícitas do módulo BSD — 16/12/2026
+- A primeira compilação do módulo adaptado interrompeu no compilador C porque a remoção de `service_guard.h` também retirou declarações transitivas de `Permission`, `SmServiceName` e funções do SM.
+- Adicionado `<switch.h>` antes dos headers específicos em `bsd_freestanding.c`, reproduzindo o conjunto central de declarações públicas do libnx sem reintroduzir o ServiceGuard nem as variáveis TLS.
+- Nova compilação necessária para validar o ajuste.
