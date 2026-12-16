@@ -5,5 +5,5 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-ctru = "0.7.1"
+ctru = { package = "ctru-rs", version = "0.7.1" }
 3dswitch-protocol = { path = "../protocol" }
