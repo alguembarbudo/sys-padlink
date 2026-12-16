@@ -2,11 +2,14 @@
 #![no_main]
 
 extern crate alloc;
-extern crate nx;
 
+use alloc::alloc::{alloc, dealloc};
+use core::alloc::Layout;
 use core::fmt::Write;
+use core::mem::{align_of, size_of};
 use core::net::Ipv4Addr;
 use core::panic;
+use core::ptr;
 
 use nx::diag::abort;
 use nx::diag::log::lm::LmLogger;
@@ -17,6 +20,97 @@ use dswitch_protocol::{
     DISCOVERY_ACK, DISCOVERY_REQUEST, DISCOVERY_RESPONSE, HAS_BUTTONS, HAS_LEFT_ANALOG,
     InputPacket, PORT,
 };
+
+// libnx's default allocator hooks are weak and delegate to newlib malloc/free.
+// The nx Rust runtime initializes its global allocator before calling main(), so
+// provide strong hooks backed by that heap instead of pulling in newlib/libsysbase.
+#[repr(C)]
+struct LibnxAllocationHeader {
+    base: *mut u8,
+    allocation_size: usize,
+    allocation_align: usize,
+}
+
+fn libnx_allocate(alignment: usize, size: usize) -> *mut u8 {
+    if alignment == 0 || !alignment.is_power_of_two() {
+        return ptr::null_mut();
+    }
+
+    let alignment = alignment.max(align_of::<LibnxAllocationHeader>());
+    let size = size.max(1);
+
+    let Some(prefix_size) = size_of::<LibnxAllocationHeader>().checked_add(alignment - 1) else {
+        return ptr::null_mut();
+    };
+    let Some(allocation_size) = size.checked_add(prefix_size) else {
+        return ptr::null_mut();
+    };
+    let Ok(layout) = Layout::from_size_align(allocation_size, alignment) else {
+        return ptr::null_mut();
+    };
+
+    let base = unsafe { alloc(layout) };
+    if base.is_null() {
+        return ptr::null_mut();
+    }
+
+    let start = unsafe { base.add(size_of::<LibnxAllocationHeader>()) };
+    let offset = start.align_offset(alignment);
+    if offset == usize::MAX {
+        unsafe { dealloc(base, layout) };
+        return ptr::null_mut();
+    }
+
+    let user_ptr = unsafe { start.add(offset) };
+    let header_ptr = unsafe {
+        user_ptr
+            .sub(size_of::<LibnxAllocationHeader>())
+            .cast::<LibnxAllocationHeader>()
+    };
+    unsafe {
+        header_ptr.write(LibnxAllocationHeader {
+            base,
+            allocation_size,
+            allocation_align: alignment,
+        });
+    }
+
+    user_ptr
+}
+
+unsafe fn libnx_deallocate(address: *mut u8) {
+    if address.is_null() {
+        return;
+    }
+
+    let header_ptr = unsafe {
+        address
+            .sub(size_of::<LibnxAllocationHeader>())
+            .cast::<LibnxAllocationHeader>()
+    };
+    let header = unsafe { header_ptr.read() };
+
+    if let Ok(layout) =
+        Layout::from_size_align(header.allocation_size, header.allocation_align)
+    {
+        unsafe { dealloc(header.base, layout) };
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn __libnx_alloc(size: usize) -> *mut u8 {
+    libnx_allocate(align_of::<usize>(), size)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn __libnx_aligned_alloc(alignment: usize, size: usize) -> *mut u8 {
+    libnx_allocate(alignment, size)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn __libnx_free(address: *mut u8) {
+    unsafe { libnx_deallocate(address) };
+}
 
 unsafe extern "C" {
     fn hiddbg_bridge_init() -> i32;
