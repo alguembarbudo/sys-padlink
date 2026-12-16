@@ -255,3 +255,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Foram observadas mudanças reais nos campos de botões, incluindo `0x00000001`, `0x00000002`, `0x00000003` e `0x00001000`; isso comprova a chegada de diferentes estados de entrada.
 - Os eixos do Circle Pad permaneceram em `(0,0)` em todas as linhas fornecidas. O analógico ainda precisa de um teste dedicado.
 - Status: descoberta, envio contínuo de pacotes, mudanças de botões e ACKs do mock confirmados no Azahar. Comunicação com o mock não comprova ainda o controle virtual no Switch físico.
+
+
+## Circle Pad validado no mock Azahar — 16/12/2026
+- O usuário confirmou movimento do Circle Pad nos quatro sentidos. O mock observou mudanças nos dois eixos, incluindo valores positivos e negativos, e retorno a `L=(0,0)` após soltar.
+- Pacotes observados: 300; ACKs enviados pelo mock nos múltiplos de 12 até 288 (a saída colada termina em 300).
+- Os estados de botões também foram observados durante o teste, incluindo `0x00004000`.
+- **Pendência de calibração:** os valores de eixo chegaram a aproximadamente `±39422`, acima do limite normalizado esperado `±32767` definido por `map_axis` em `protocol/src/lib.rs`. Como esse resultado não deveria sair da implementação atual com clamp em ±156, verificar se o 3DSX executado corresponde ao source/build mais recente e adicionar validação do intervalo antes de declarar a escala do Circle Pad finalizada.
+- Status: caminho Azahar/3DS -> mock PC, fluxo contínuo, botões e resposta do analógico comprovados. O receiver/hiddbg do Switch ainda não foi testado no console.
