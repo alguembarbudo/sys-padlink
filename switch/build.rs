@@ -49,7 +49,9 @@ fn main() {
         .compile("3dswitch_hiddbg_bridge");
 
     println!("cargo:rustc-link-search=native={}", libnx_lib.display());
-    println!("cargo:rustc-link-lib=static=nx");
+    // Link libnx after Rust dependencies so nx's Rust _start is already defined.
+    // Otherwise libnx.a pulls switch_crt0.o and defines a duplicate _start.
+    println!("cargo:rustc-link-arg=-lnx");
     println!("cargo:rerun-if-changed=src/hiddbg_bridge.c");
     println!("cargo:rerun-if-env-changed=DEVKITPRO");
 }
