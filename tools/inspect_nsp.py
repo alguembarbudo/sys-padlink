@@ -17,6 +17,8 @@ APPLICATION_ID_MIN = 0x0100000000010000
 APPLICATION_ID_MAX = 0x01FFFFFFFFFFFFFF
 EXPECTED_POOL_PARTITION = 2  # Atmosphere PoolPartition_System
 EXPECTED_FS_FLAGS = 0x0000000000200000  # FsAccessFlag SdCard (bit 21)
+EXPECTED_ACID_FAC_OFFSET = 0x240  # signature + complete Linkle Acid struct
+EXPECTED_ACID_FAC_SIZE = 0x2C
 EXPECTED_NAME = "3DSWITCH"
 EXPECTED_SERVICES = {"bsd:s", "hid:dbg", "fsp-srv", "set:sys"}
 EXPECTED_SYSCALLS = {
@@ -177,11 +179,14 @@ def parse_npdm(npdm: bytes) -> None:
     # ACID FAC is relative to the start of the ACID section, including signature.
     acid_fac_offset = u32(npdm, acid_body + 0x120)
     acid_fac_size = u32(npdm, acid_body + 0x124)
-    need(acid_fac_offset >= 0x140, "ACID FAC começa antes do fim do cabeçalho ACID")
+    need(acid_fac_offset == EXPECTED_ACID_FAC_OFFSET,
+         f"ACID FAC offset deveria ser 0x{EXPECTED_ACID_FAC_OFFSET:X}, "
+         f"recebido 0x{acid_fac_offset:X}")
+    need(acid_fac_size == EXPECTED_ACID_FAC_SIZE,
+         f"ACID FAC size deveria ser 0x{EXPECTED_ACID_FAC_SIZE:X}, "
+         f"recebido 0x{acid_fac_size:X}")
     need(acid_fac_offset + acid_fac_size <= acid_size,
          "ACID FAC ultrapassa o bloco ACID")
-    need(acid_fac_size >= 0x2C,
-         "ACID FAC menor que a estrutura completa AcidFsAccessControl")
     acid_fac = npdm[
         acid_offset + acid_fac_offset:acid_offset + acid_fac_offset + acid_fac_size
     ]
