@@ -113,3 +113,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Comando executado em `switch/`: `cargo nx build -p dswitch-switch --release`.
 - Cargo terminou o perfil release em 3,93 s; o empacotador gerou `main`, `main.npdm` e o artefato `target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp`.
 - Este resultado confirma compilação, linkedição e geração do NSP. Não representa teste de instalação, inicialização ou operação em Nintendo Switch físico; esses testes permanecem pendentes.
+
+
+## Verificação do artefato NSP — 16/12/2026
+- O arquivo `target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp` foi confirmado como existente e não vazio.
+- Tamanho informado pelo ambiente local: 66 KiB.
+- SHA-256 informado: `738e0ddead9deda28f57296561433c29acb7fc160ba1576cd771371b92f972ec`.
+- O comando `file` reconheceu o contêiner como Nintendo Switch PFS0 com dois arquivos.
+- Esta verificação confirma presença, tamanho, hash e assinatura de contêiner; ainda não confirma instalação, inicialização ou funcionamento no console.
