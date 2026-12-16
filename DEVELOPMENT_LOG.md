@@ -432,3 +432,14 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Resultado do inspetor: PFS0, NSO0 e NPDM passaram.
 - **Limite da validação:** a saída fornecida não inclui o transcript do `git pull` nem do comando de build; portanto, o histórico registra a existência e a inspeção válida do artefato, mas não afirma separadamente o resultado textual desses comandos. O inspetor também não valida boot2 nem execução em console.
 - Próxima etapa: instalar esse artefato exato, identificado pelo SHA-256 acima, como ExeFS do sysmodule, reiniciar com `boot2.flag` e verificar se o controle aparece e se algum log é criado.
+
+## Correção do inicializador de heap do runtime nx — 16/12/2026
+- No teste físico do artefato com SHA-256 `4f907de052002158786cec05b89fa5b52635e1d6b570ddee7311ff4b94f5d94b`, o controle virtual continuou ausente; o arquivo `sdmc:/3dswitch-rust.log` também não apareceu. Isso ainda não distingue falha antes de `main()` de falha na inicialização HDLS seguida de indisponibilidade do SD.
+- Revisão direta de `nx 0.6.0` confirmou a ordem real: `__nx_rrt0_entry` usa `QueryMemory`; `normal_entry()` executa `vmem::initialize()` (consultas `GetInfo`) antes de `initialize_heap()`; depois inicializa o allocator, chama `initialize_version()` e finalmente `main()`. O NPDM já declara `QueryMemory` e `GetInfo`.
+- Comparação com o sysmodule Rust de referência Kickstand encontrou uma diferença concreta: o inicializador padrão `nx::mem::alloc::configure_heap()` não apenas solicita o heap com `SetHeapSize`; também consulta a região com `QueryMemory` e, caso faltem permissões de leitura/escrita, chama `SetMemoryPermission`. Nossa implementação manual de `initialize_heap()` pulava essa validação/configuração, e o NPDM não autorizava a SVC `SetMemoryPermission (0x02)`.
+- Alterado `switch/src/main.rs`: removida a implementação manual de `initialize_heap()`; agora o projeto define o heap de 8 MiB com `nx::alloc_set_default_heap_size!(SYSTEM_MODULE_HEAP_SIZE)` e usa `nx::rrt0_initialize_heap!()`, preservando a configuração de permissões do runtime oficial.
+- Alterado `switch/Cargo.toml`: adicionada somente a SVC `SetMemoryPermission` à whitelist KAC.
+- Alterado `tools/inspect_nsp.py`: o mapa e o conjunto obrigatório de SVCs agora incluem `SetMemoryPermission (0x02)`.
+- Commits: `ce6ca14` (inicializador oficial), `8720fcf` (permissão NPDM), `39e0b1a` (inspetor).
+- **Estado:** alteração remota concluída; build local, inspeção do novo NSP e teste físico ainda pendentes. A hipótese de permissões insuficientes do heap é plausível e agora coberta pelo caminho padrão da crate, mas ainda não está confirmada como causa única.
+- Próximo passo: atualizar a branch, compilar e rodar `tools/inspect_nsp.py`; confirmar que o inspector lista 18 SVCs com `SetMemoryPermission (0x02)`; só então instalar e testar o novo artefato no Switch.
