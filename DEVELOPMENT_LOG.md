@@ -57,41 +57,33 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 ## Ferramenta de build do Switch — 16/12/2026
 - Instalado `cargo-nx` v0.2.0 e confirmado `aarch64-none-elf-gcc` do devkitA64 v16.1.0.
 - A primeira chamada `cargo nx build --path switch --release` foi rejeitada porque essa versão da ferramenta não possui a opção `--path`; o código da versão instalada define `-p/--package` para selecionar o nome do pacote.
-- Comando corrigido para `cargo nx build -p dswitch-switch --release`, executado a partir da raiz do workspace.
-- **A compilação do receptor Switch ainda não foi executada com o comando corrigido.**
+- Comando corrigido para `cargo nx build -p dswitch-switch --release`, executado a partir de `switch/`.
 
 ## Configuração de build-std do Switch — 16/12/2026
 - A primeira compilação do receptor chegou às dependências do alvo, mas falhou porque `core` e `alloc` não estavam disponíveis para `aarch64-nintendo-switch-freestanding`.
 - Confirmado que o receptor é `no_std` e usa `alloc`; o alvo freestanding do Switch exige construir essas bibliotecas a partir de `rust-src`.
 - Adicionado `switch/.cargo/config.toml` com `build-std = ["core", "alloc"]` e `build-std-features = ["compiler-builtins-mem"]`.
 - A configuração fica restrita ao diretório `switch/`, sem interferir na compilação do cliente 3DS.
-- O comando de build documentado agora deve ser executado a partir de `switch/`. **A nova compilação ainda precisa ser validada localmente.**
 
 ## Correção de ordem de linkedição do libnx — 16/12/2026
 - Com `core` e `alloc` resolvidos, o link final revelou símbolo duplicado `_start`: `switch_crt0.o` do `libnx.a` competia com o entrypoint `_start` fornecido pelo runtime Rust da crate `nx`.
 - A crate `nx 0.6.0` define seu próprio `_start` em `src/rrt0.s`; o `libnx.a` também contém `switch_crt0.s`.
-- Ajustado `switch/build.rs` para passar `-lnx` como argumento de link do binário final (`cargo:rustc-link-arg`), depois dos objetos/bibliotecas Rust, em vez de `cargo:rustc-link-lib` antecipado.
-- Objetivo: quando o linker processar `libnx.a`, o símbolo `_start` Rust já estará definido, evitando extrair o objeto CRT0 duplicado e preservando as demais funções libnx usadas pela ponte C.
-- **A compilação com a nova ordem ainda precisa ser validada localmente.**
-
-## Segunda correção do CRT0 duplicado — 16/12/2026
-- O link ainda encontrou `_start` duplicado após mover `-lnx` para o fim da linha. O mapa de link mostrou que o linker continua extraindo `switch_crt0.o` de `libnx.a` por causa do símbolo de entrada do alvo.
-- A solução anterior de reordenar `-lnx` foi insuficiente e fica substituída.
-- `switch/build.rs` agora copia `libnx.a` para o `OUT_DIR` do pacote, remove somente o membro `switch_crt0.o` com `aarch64-none-elf-ar d`, verifica que o membro foi removido e vincula a cópia como `libnx_nocrt0.a`.
-- O `libnx.a` instalado pelo devkitPro não é modificado; os demais objetos e APIs libnx permanecem disponíveis para a ponte C.
-- **A nova compilação precisa confirmar se a filtragem resolve o conflito de `_start`.**
+- A solução atual copia `libnx.a` para o `OUT_DIR`, remove somente o membro `switch_crt0.o` e vincula a cópia privada `libnx_nocrt0.a`. O arquivo original de devkitPro não é alterado.
 
 ## Tentativa substituída: bibliotecas de suporte C do devkitA64 — 16/12/2026
-- A filtragem de `switch_crt0.o` removeu o conflito `_start`, mas revelou dependências C não resolvidas em `libnx.a`: `__errno`, `close`, `aligned_alloc`, `free`, `devoptab_list`, `AddDevice`, `FindDevice`, `RemoveDevice` e funções relacionadas.
-- Verificado o patch do newlib devkitPro: `sysbase.specs` normalmente vincula `-lc` e `-lsysbase` em um grupo com `%G` (libgcc).
-- Como o Rust usa `rust-lld` diretamente e não aplica `sysbase.specs`, a primeira tentativa localizou `libc.a`, `libsysbase.a` e `libgcc.a` e tentou vinculá-los em grupo com `libnx_nocrt0.a`. Essa solução foi rejeitada pelo erro de relocation descrito na seção seguinte e foi substituída pela utilização direta da API BSD.
-- Mantida a remoção isolada de `switch_crt0.o`; o `libnx.a` original instalado não é alterado e o runtime Rust continua dono de `_start`.
-- **A compilação com o grupo de bibliotecas ainda precisa ser validada localmente.**
+- A filtragem de `switch_crt0.o` removeu o conflito `_start`, mas o link revelou dependências C não resolvidas em `libnx.a`: `__errno`, `close`, `aligned_alloc`, `free`, `devoptab_list`, `AddDevice`, `FindDevice`, `RemoveDevice` e funções relacionadas.
+- A primeira tentativa usou `libc.a` e `libsysbase.a` para completar o ambiente newlib; foi rejeitada pelo `rust-lld` por relocations `R_AARCH64_ABS64` incompatíveis com o alvo PIE e pela dependência de `__end__`.
+- Essa solução foi substituída pelo uso direto da API BSD, sem a camada POSIX/devoptab.
 
 ## Rede BSD sem camada POSIX/devoptab — 16/12/2026
-- A vinculação de `libsysbase.a` foi rejeitada pelo `rust-lld` por conter relocations `R_AARCH64_ABS64` incompatíveis com o alvo PIE e por depender do símbolo `__end__`.
-- Revisada a API C do libnx: `bsdInitialize`, `bsdSocket`, `bsdBind`, `bsdFcntl`, `bsdRecvFrom`, `bsdSendTo`, `bsdClose` e `bsdExit` chamam o serviço BSD diretamente, sem criar o dispositivo POSIX `soc:` nem depender de `devoptab_list`, `AddDevice`/ `FindDevice`/ `RemoveDevice`.
+- Revisada a API C do libnx: `bsdInitialize`, `bsdSocket`, `bsdBind`, `bsdFcntl`, `bsdRecvFrom`, `bsdSendTo`, `bsdClose` e `bsdExit` chamam o serviço BSD diretamente, sem criar o dispositivo POSIX `soc:` nem depender de `devoptab_list`, `AddDevice`/`FindDevice`/`RemoveDevice`.
 - `switch/src/hiddbg_bridge.c` foi alterado para usar essas chamadas BSD de baixo nível. A inicialização configura a versão do protocolo com a versão de firmware já lida pelo caminho `setsys`, fornece um buffer de transfer memory estático e alinhado a página, e usa operações não bloqueantes via `bsdFcntl`.
-- `switch/build.rs` agora omite `libsysbase.a`; mantém `libnx` sem `switch_crt0.o`, `libc.a` e `libgcc.a`.
-- O arquivo original `libnx.a` no devkitPro continua sem modificações.
-- **A compilação deve ser repetida para verificar se o link deixa de puxar sysbase/devoptab e gera o NSP.**
+- **16/12/2026: a compilação seguinte confirmou que os símbolos POSIX/devoptab deixaram de ser a causa do link.** O erro remanescente era específico da newlib: `libc.a` puxou `malloc/free/aligned_alloc`, mas faltavam `__getreent`, locks recursivos newlib e `_sbrk_r`.
+
+## Alocador libnx usando o heap Rust — 16/12/2026
+- Inspecionadas as implementações upstream do libnx `tmem.c`, `alloc.c` e `bsd.c), e da crate `nx 0.6.0` em `mem/alloc.rs` e `rrt0.rs`.
+- Confirmado que `tmemCreateFromMemory` evita alocar a transfer memory, mas o objeto C `tmem.c` ainda contém o caminho alternativo `tmemCreate`, que referencia os hooks `__libnx_aligned_alloc` e `__libnx_free`.
+- A crate Rust `nx` inicializa seu `linked_list_allocator` no runtime antes de chamar `main()`. O receptor agora exporta implementações fortes de `__libnx_alloc`, `__libnx_aligned_alloc` e `__libnx_free`, usando esse heap e um cabeçalho de alocação para recuperar o layout na liberação.
+- Removida a vinculação direta de `libc.a`, que puxava newlib sem os seus hooks de inicialização. `libsysbase.a` também permanece fora; `libgcc.a` continua no grupo de link.
+- As opções de compilação C agora seguem o modelo Switch do devkitPro para TLS/PIC (`-mtp=soft`, `-fPIC`, `-ftls-model=local-exec`).
+- **Validação local do novo link ainda pendente.** Não instalar o NSP nem considerar o receptor funcional até que o build conclua e o artefato seja revisado.
