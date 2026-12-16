@@ -446,7 +446,7 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 
 
 ## Build e inspeção após correção do inicializador de heap — 16/12/2026
-- Para preservar o checkout local anterior, que estava em outra branch e continha alterações locais, foi criado um clone separado em `C:\\Users\\dias\\sys-padlink-3dswitch-rust`, diretamente da branch `prototype/3dswitch-rust`.
+- Para preservar o checkout local anterior, que estava em outra branch e continha alterações locais, foi criado um clone separado em `C:\Users\dias\sys-padlink-3dswitch-rust`, diretamente da branch `prototype/3dswitch-rust`.
 - Commit compilado: `1734cd715cad62460750759ef449d6a9d8391938`.
 - O usuário executou `cargo nx build -p dswitch-switch --release` a partir de `switch/`; o perfil release terminou com sucesso e o empacotador gerou `target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp`.
 - `tools/inspect_nsp.py` passou integralmente: PFS0, NSO0 e NPDM.
