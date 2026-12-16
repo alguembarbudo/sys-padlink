@@ -49,7 +49,7 @@ O artefato gerado pelo `cargo-3ds` é o homebrew do 3DS.
 ```bash
 rustup component add rust-src
 cargo install cargo-nx --git https://github.com/aarch64-switch-rs/cargo-nx
-cargo nx build --path switch --release
+cargo nx build -p dswitch-switch --release
 ```
 
 O pacote Switch está configurado como NSP/sysmodule porque a API de controle virtual `hiddbg` precisa desse contexto. O identificador de programa inicial do protótipo é `0x430000000000ACDC`; ele é distinto do identificador do Sys-PadLink original e deve permanecer exclusivo na instalação local.
