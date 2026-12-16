@@ -47,6 +47,7 @@ max_core_number = 3
 min_core_number = 3
 enable_system_calls = [
     "SetHeapSize",
+    "SetMemoryPermission",
     "QueryMemory",
     "ExitProcess",
     "CreateThread",
