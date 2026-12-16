@@ -66,3 +66,10 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Adicionado `switch/.cargo/config.toml` com `build-std = ["core", "alloc"]` e `build-std-features = ["compiler-builtins-mem"]`.
 - A configuração fica restrita ao diretório `switch/`, sem interferir na compilação do cliente 3DS.
 - O comando de build documentado agora deve ser executado a partir de `switch/`. **A nova compilação ainda precisa ser validada localmente.**
+
+## Correção de ordem de linkedição do libnx — 16/12/2026
+- Com `core` e `alloc` resolvidos, o link final revelou símbolo duplicado `_start`: `switch_crt0.o` do `libnx.a` competia com o entrypoint `_start` fornecido pelo runtime Rust da crate `nx`.
+- A crate `nx 0.6.0` define seu próprio `_start` em `src/rrt0.s`; o `libnx.a` também contém `switch_crt0.s`.
+- Ajustado `switch/build.rs` para passar `-lnx` como argumento de link do binário final (`cargo:rustc-link-arg`), depois dos objetos/bibliotecas Rust, em vez de `cargo:rustc-link-lib` antecipado.
+- Objetivo: quando o linker processar `libnx.a`, o símbolo `_start` Rust já estará definido, evitando extrair o objeto CRT0 duplicado e preservando as demais funções libnx usadas pela ponte C.
+- **A compilação com a nova ordem ainda precisa ser validada localmente.**
