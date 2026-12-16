@@ -99,7 +99,7 @@ A adaptação BSD é deliberadamente de thread única: a inicialização, as cha
 
 Para isolar a descoberta UDP do cliente 3DS/Azahar, existe um receptor de teste para PC. Ele responde ao broadcast de descoberta, valida os pacotes de 25 bytes e envia ACKs. Ele **não** emula o controle virtual nem substitui o teste no Switch.
 
-Em outro terminal no PC, execute na raiz do repositório:
+Em outro terminal no PC, execute na raiz do repositório. O cliente agora mostra primeiro um checkpoint de vídeo/HID; pressione A nessa tela para iniciar a etapa de rede:
 
 ```bash
 python tools/mock_receiver.py
