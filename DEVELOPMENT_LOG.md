@@ -403,3 +403,13 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Alterado `switch/src/main.rs` no commit `76d5e95`: o receiver agora tenta abrir o log após cada falha de hiddbg, durante as tentativas de rede e periodicamente no loop UDP; após cada linha, solicita flush do arquivo. A tentativa FSP foi retirada do início, para não tocar no serviço de arquivos antes de tentar anexar o controle.
 - A alteração é diagnóstica e não muda o protocolo UDP nem a sequência HDLS. **Build e novo teste físico ainda pendentes.**
 - Próxima etapa: atualizar a branch, compilar e inspecionar o NSP; repetir o boot2 e procurar `sdmc:/3dswitch-rust.log`. Se o arquivo continuar ausente, investigar se o boot2 realmente iniciou o entrypoint e/ou adicionar outro canal de diagnóstico que não dependa da montagem do SD.
+
+## Build e validação do diagnóstico SD com retry — 16/12/2026
+- O usuário atualizou o checkout local até `57124b9` com `git pull --ff-only`.
+- `cargo nx build -p dswitch-switch --release` concluiu com sucesso em 1,69 s; o NSP foi gerado com `main` e `main.npdm`.
+- `tools/inspect_nsp.py` passou integralmente nas verificações PFS0, NSO0 e NPDM.
+- NPDM confirmou ApplicationType `system`, Program ID `0x430000000000ACDC`, ACID/ACI0 FAC somente SdCard, serviços `bsd:s`, `fsp-srv`, `hid:dbg`, `set:sys`, e 17 SVCs autorizadas incluindo `ExitProcess`.
+- Artefato local: `target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp`, 68.732 bytes.
+- SHA-256: `4778cbdb3c69ddb1015c8ba78b334a1858594a224bb730e6695b6fc8de7cc489`.
+- **Status:** compilação e validação estrutural confirmadas pelo usuário; teste físico desta revisão ainda pendente. O inspetor não valida execução no Switch.
+- Próxima etapa: backup do ExeFS atual, instalar esta versão no caminho Atmosphère `.../430000000000ACDC/exefs.nsp`, manter `boot2.flag` ativo para o teste e reiniciar. Verificar se o novo retry consegue criar `sdmc:/3dswitch-rust.log`; se aparecer, enviar seu conteúdo para identificar etapa e Result de hiddbg.
