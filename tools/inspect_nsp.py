@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""Inspect the PFS0/NSO/NPDM structure generated for the 3DSWITCH prototype.
+
+This is a read-only structural validator. It does not install, modify, or sign
+Nintendo Switch packages.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import struct
+import sys
+from pathlib import Path
+
+EXPECTED_PROGRAM_ID = 0x430000000000ACDC
+EXPECTED_NAME = "3DSWITCH"
+EXPECTED_SERVICES = {"bsd:s", "hid:dbg", "fsp-srv", "set:sys"}
+EXPECTED_SYSCALLS = {
+    0x01: "SetHeapSize",
+    0x08: "CreateThread",
+    0x09: "StartThread",
+    0x0A: "ExitThread",
+    0x0B: "SleepThread",
+    0x15: "CreateTransferMemory",
+    0x16: "CloseHandle",
+    0x18: "WaitSynchronization",
+    0x1E: "GetSystemTick",
+    0x1F: "ConnectToNamedPort",
+    0x21: "SendSyncRequest",
+    0x45: "CreateEvent",
+    0x51: "MapTransferMemory",
+    0x52: "UnmapTransferMemory",
+}
+
+
+class InspectionError(Exception):
+    pass
+
+
+def need(condition: bool, message: str) -> None:
+    if not condition:
+        raise InspectionError(message)
+
+
+def u32(data: bytes, offset: int) -> int:
+    need(offset >= 0 and offset + 4 <= len(data), f"u32 fora dos limites em 0x{offset:X}")
+    return struct.unpack_from("<I", data, offset)[0]
+
+
+def u64(data: bytes, offset: int) -> int:
+    need(offset >= 0 and offset + 8 <= len(data), f"u64 fora dos limites em 0x{offset:X}")
+    return struct.unpack_from("<Q", data, offset)[0]
+
+
+def c_string(data: bytes) -> str:
+    return data.split(b"\0", 1)[0].decode("utf-8", errors="replace")
+
+
+def parse_pfs0(blob: bytes) -> dict[str, bytes]:
+    need(len(blob) >= 0x10, "PFS0 menor que o cabeçalho mínimo")
+    need(blob[:4] == b"PFS0", "magic PFS0 ausente")
+    count, string_size, reserved = struct.unpack_from("<III", blob, 4)
+    need(count <= 128, f"quantidade suspeita de arquivos: {count}")
+
+    table_end = 0x10 + count * 0x18
+    string_start = (table_end + 0x1F) & ~0x1F
+    string_end = string_start + string_size
+    data_start = string_end
+
+    need(table_end <= len(blob), "tabela PFS0 ultrapassa o arquivo")
+    need(string_end <= len(blob), "tabela de nomes PFS0 ultrapassa o arquivo")
+
+    print(f"PFS0: arquivos={count}, string_table=0x{string_size:X}, reserved=0x{reserved:X}")
+    print(f"PFS0: início dos dados=0x{data_start:X}, tamanho total=0x{len(blob):X}")
+
+    files: dict[str, bytes] = {}
+    ranges: list[tuple[int, int, str]] = []
+
+    for index in range(count):
+        entry = 0x10 + index * 0x18
+        offset, size, name_offset = struct.unpack_from("<QQQ", blob, entry)
+        name_pos = string_start + name_offset
+        need(name_pos < string_end, f"nome #{index} fora da string table")
+        end_name = blob.find(b"\0", name_pos, string_end)
+        need(end_name >= 0, f"nome #{index} sem terminador NUL")
+        name = blob[name_pos:end_name].decode("utf-8", errors="strict")
+
+        start_data = data_start + offset
+        end_data = start_data + size
+        need(start_data >= data_start and end_data <= len(blob),
+             f"entrada {name!r} ultrapassa os limites do PFS0")
+        need(name not in files, f"nome duplicado no PFS0: {name}")
+        ranges.append((start_data, end_data, name))
+        files[name] = blob[start_data:end_data]
+        print(f"  [{index}] {name:<12} offset=0x{start_data:X} size={size:,} (0x{size:X})")
+
+    ranges.sort()
+    for previous, current in zip(ranges, ranges[1:]):
+        need(previous[1] <= current[0],
+             f"entradas PFS0 sobrepostas: {previous[2]} / {current[2]}")
+    return files
+
+
+def parse_services(aci: bytes, offset: int, size: int) -> tuple[set[str], set[str]]:
+    need(offset + size <= len(aci), "lista de serviços ACI0 fora dos limites")
+    raw = aci[offset:offset + size]
+    accessed: set[str] = set()
+    hosted: set[str] = set()
+    cursor = 0
+
+    while cursor < len(raw):
+        descriptor = raw[cursor]
+        cursor += 1
+        length = (descriptor & 0x7F) + 1
+        need(cursor + length <= len(raw), "descritor de serviço truncado")
+        name = raw[cursor:cursor + length].decode("ascii", errors="strict")
+        cursor += length
+        (hosted if descriptor & 0x80 else accessed).add(name)
+
+    return accessed, hosted
+
+
+def parse_npdm(npdm: bytes) -> None:
+    need(len(npdm) >= 0x80, "NPDM menor que o cabeçalho META")
+    need(npdm[:4] == b"META", "magic META ausente")
+
+    signature_generation = u32(npdm, 4)
+    flags = npdm[12]
+    priority = npdm[14]
+    core = npdm[15]
+    stack_size = u32(npdm, 28)
+    name = c_string(npdm[32:48])
+    aci_offset, aci_size, acid_offset, acid_size = struct.unpack_from("<IIII", npdm, 112)
+
+    need(aci_offset + aci_size <= len(npdm), "região ACI0 fora do NPDM")
+    need(acid_offset + acid_size <= len(npdm), "região ACID fora do NPDM")
+    need(aci_offset >= acid_offset + acid_size, "regiões ACID/ACI0 sobrepostas")
+
+    print("\nNPDM / META")
+    print(f"  Nome: {name!r}")
+    print(f"  Signature key generation: {signature_generation}")
+    print(f"  Flags: 0x{flags:02X} (64-bit={bool(flags & 1)}, address_space={(flags >> 1) & 3})")
+    print(f"  Main thread: prioridade={priority}, core={core}, stack=0x{stack_size:X}")
+    print(f"  ACID: offset=0x{acid_offset:X}, size=0x{acid_size:X}")
+    print(f"  ACI0: offset=0x{aci_offset:X}, size=0x{aci_size:X}")
+
+    # cargo-nx/linkle emits the ACID signature (0x100 bytes), then the ACID body.
+    need(acid_offset + 0x240 <= len(npdm), "bloco ACID curto demais")
+    acid_signature = npdm[acid_offset:acid_offset + 0x100]
+    acid_body = acid_offset + 0x100
+    acid_magic = npdm[acid_body + 0x100:acid_body + 0x104]
+    need(acid_magic == b"ACID", f"magic ACID inválido: {acid_magic!r}")
+    acid_signed_size = u32(npdm, acid_body + 0x104)
+    acid_flags = u32(npdm, acid_body + 0x10C)
+    acid_min = u64(npdm, acid_body + 0x110)
+    acid_max = u64(npdm, acid_body + 0x118)
+    print(f"  ACID magic: {acid_magic.decode('ascii')}, signed_size=0x{acid_signed_size:X}")
+    print(f"  ACID flags: 0x{acid_flags:08X}, program_id_range={acid_min:016X}..{acid_max:016X}")
+    if not any(acid_signature):
+        print("  AVISO: assinatura RSA-2048 ACID vazia (cargo-nx AcidBehavior::Empty).")
+    else:
+        print("  Assinatura ACID: contém dados (validade criptográfica não verificada).")
+
+    aci = npdm[aci_offset:aci_offset + aci_size]
+    need(len(aci) >= 0x40, "ACI0 menor que seu cabeçalho")
+    need(aci[:4] == b"ACI0", f"magic ACI0 inválido: {aci[:4]!r}")
+    program_id = u64(aci, 0x10)
+    fs_offset, fs_size, svc_offset, svc_size, kac_offset, kac_size = struct.unpack_from(
+        "<IIIIII", aci, 0x20
+    )
+    print(f"  ACI0 magic: ACI0, Program ID: 0x{program_id:016X}")
+
+    need(fs_offset + fs_size <= len(aci), "controle de filesystem ACI0 fora dos limites")
+    need(fs_size >= 0x1C, "controle de filesystem ACI0 menor que 0x1C")
+    fs_block = aci[fs_offset:fs_offset + fs_size]
+    fs_version = fs_block[0]
+    fs_flags = int.from_bytes(fs_block[4:12], "little")
+    print(f"  FS access: version={fs_version}, flags=0x{fs_flags:016X}")
+
+    accessed, hosted = parse_services(aci, svc_offset, svc_size)
+    print(f"  Serviços acessados: {', '.join(sorted(accessed)) or '(nenhum)'}")
+    print(f"  Serviços hospedados: {', '.join(sorted(hosted)) or '(nenhum)'}")
+
+    need(kac_offset + kac_size <= len(aci), "kernel access control ACI0 fora dos limites")
+    need(kac_size % 4 == 0, "tamanho KAC não é múltiplo de 4")
+    words = [u32(aci, kac_offset + pos) for pos in range(0, kac_size, 4)]
+    syscall_ids: set[int] = set()
+    kernel_versions: list[str] = []
+    thread_info = None
+
+    for word in words:
+        if word & 0xF == 0x7 and thread_info is None:
+            thread_info = {
+                "highest": (word >> 4) & 0x3F,
+                "lowest": (word >> 10) & 0x3F,
+                "min_core": (word >> 16) & 0xFF,
+                "max_core": (word >> 24) & 0xFF,
+            }
+        elif word & 0xF == 0xF:
+            group = (word >> 29) & 0x7
+            mask = (word >> 5) & 0xFFFFFF
+            for bit in range(24):
+                if mask & (1 << bit):
+                    syscall_ids.add(group * 24 + bit)
+        elif word & 0x7FFF == 0x3FFF:
+            value = word >> 15
+            kernel_versions.append(f"{value >> 4}.{value & 0xF}")
+
+    print(f"  KAC words ({len(words)}): " + " ".join(f"{word:08X}" for word in words))
+    if thread_info:
+        print("  Thread limits: "
+              f"priority={thread_info['highest']}..{thread_info['lowest']}, "
+              f"core={thread_info['min_core']}..{thread_info['max_core']}")
+    named_syscalls = [
+        f"{EXPECTED_SYSCALLS.get(svc, 'SVC_' + format(svc, '02X'))}(0x{svc:02X})"
+        for svc in sorted(syscall_ids)
+    ]
+    print(f"  SVCs habilitadas ({len(syscall_ids)}): " + ", ".join(named_syscalls))
+    print(f"  Kernel version capability: {', '.join(kernel_versions) or '(não encontrada)'}")
+
+    # Expected profile for this repository's current switch/Cargo.toml.
+    need(name == EXPECTED_NAME, f"nome NPDM inesperado: {name!r}")
+    need(program_id == EXPECTED_PROGRAM_ID,
+         f"Program ID inesperado: 0x{program_id:016X}")
+    need(acid_min == EXPECTED_PROGRAM_ID and acid_max == EXPECTED_PROGRAM_ID,
+         "intervalo de Program ID ACID não corresponde ao ID configurado")
+    missing = EXPECTED_SERVICES - accessed
+    need(not missing, "serviços obrigatórios ausentes: " + ", ".join(sorted(missing)))
+    missing_svcs = set(EXPECTED_SYSCALLS) - syscall_ids
+    need(not missing_svcs, "SVCs obrigatórias ausentes: " +
+         ", ".join(f"{EXPECTED_SYSCALLS[x]}(0x{x:02X})" for x in sorted(missing_svcs)))
+    need(bool(flags & 1), "NPDM não está marcado como 64-bit")
+    need(thread_info is not None, "KAC não contém ThreadInfo")
+    need(thread_info["highest"] == 63 and thread_info["lowest"] == 24,
+         "limites de prioridade do NPDM divergem do manifesto")
+    need(thread_info["min_core"] == 3 and thread_info["max_core"] == 3,
+         "core do NPDM diverge do manifesto")
+
+    print("\nResultado estrutural do NPDM: OK")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "nsp",
+        nargs="?",
+        default="target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp",
+        help="arquivo NSP (padrão: artefato release do receptor)",
+    )
+    args = parser.parse_args()
+    path = Path(args.nsp)
+
+    try:
+        need(path.is_file(), f"arquivo não encontrado: {path}")
+        blob = path.read_bytes()
+        print(f"Arquivo: {path}")
+        print(f"Tamanho: {len(blob):,} bytes")
+        print(f"SHA-256: {hashlib.sha256(blob).hexdigest()}")
+
+        files = parse_pfs0(blob)
+        need(set(files) == {"main", "main.npdm"},
+             "arquivos PFS0 inesperados; esperado exatamente 'main' e 'main.npdm'")
+        main_exe = files["main"]
+        npdm = files["main.npdm"]
+        need(main_exe[:4] == b"NSO0", f"main não é NSO0: magic={main_exe[:4]!r}")
+        print(f"\nmain: NSO0 confirmado, {len(main_exe):,} bytes")
+        print(f"main.npdm: {len(npdm):,} bytes")
+        parse_npdm(npdm)
+        print("\nVALIDAÇÃO: PFS0, NSO0 e NPDM passaram nas verificações estruturais.")
+        print("NOTA: não valida assinatura Nintendo, instalação, carregamento ou execução no console.")
+        return 0
+    except (OSError, UnicodeError, struct.error, InspectionError) as exc:
+        print(f"\nFALHA DE VALIDAÇÃO: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
