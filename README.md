@@ -7,7 +7,7 @@ Protótipo separado para usar o Nintendo 3DS como controle virtual do Nintendo S
 ## Componentes
 
 - `3ds/`: cliente homebrew Rust para Nintendo 3DS, usando `ctru-rs`.
-- `switch/`: receptor Rust para Switch, usando `nx` para rede e uma pequena ponte C/libnx isolada exclusivamente para a API `hiddbg` que cria e atualiza o controle virtual.
+- `switch/`: receptor e lógica de controle em Rust (`nx`); a ponte C/libnx fica limitada às chamadas nativas de rede BSD e à API `hiddbg` para criar/atualizar o controle virtual.
 - `protocol/`: protocolo binário compartilhado pelos dois consoles, sem dependências externas.
 
 O cliente 3DS localiza o receptor por broadcast UDP na porta 6000. Depois envia os botões e o Circle Pad. O Switch responde ao anúncio e envia confirmações periódicas para que o 3DS detecte a perda de conexão.
@@ -69,4 +69,4 @@ Segurar Start + Select encerra o cliente 3DS. Se os pacotes deixarem de chegar p
 
 ## Estado da implementação
 
-Esta é a primeira base Rust do protótipo. Os arquivos foram preparados no GitHub; ainda precisam da compilação cruzada local e do teste nos consoles. A camada `hiddbg` usa libnx por FFI C, isolada em `switch/src/hiddbg_bridge.c`. Não é uma reescrita do Sys-PadLink e não altera a branch `main`.
+Primeira base Rust enviada ao GitHub. A descoberta, o protocolo e o mapeamento são Rust; a ponte C chama apenas libnx para iniciar os sockets de rede e operar o serviço `hiddbg`. A compilação cruzada e os testes nos consoles ainda precisam ser executados. Não é uma reescrita do Sys-PadLink e não altera a branch `main`.
