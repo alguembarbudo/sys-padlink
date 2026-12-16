@@ -77,7 +77,7 @@ The client opens a native setup menu on the 3DS before initialising the network 
 - Experimental project; the protocol v2 path and new 3DS input/telemetry features still require build and hardware/emulator validation.
 - The Switch sysmodule starts without a virtual controller. The virtual Pro Controller attaches on the first valid input and is released by STOP TX or after 3 seconds without valid input.
 - After sleep/wake, PSC recovery reopens the UDP socket; the controller is recreated only when the 3DS sends input again.
-- The PSC + on-demand-controller QOL path has been built and validated on Switch: attach on first valid input, immediate release on STOP TX, 3-second idle release, and reconnect after sleep/wake.
+- The PSC + on-demand-controller QOL path passed Switch validation: attach on first valid input, immediate release on STOP TX, 3-second idle release, and reconnect after sleep/wake. A follow-up now checks lease expiry on every event-loop iteration, including during unrelated UDP traffic; that final robustness change still awaits rebuild and hardware confirmation.
 - The Old 3DS has no built-in C-Stick; use Touch Stick or Virtual Pad for right-stick input.
 - The connection screen reports 3DS battery percentage, Wi-Fi signal strength, and top-screen LCD brightness when the relevant system services support those readings.
 - UDP protocol v2 uses sequenced input packets and binary acknowledgements while retaining the legacy v1 receiver for compatibility. See docs/PROTOCOL_V2.md.
