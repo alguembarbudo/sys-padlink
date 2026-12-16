@@ -279,3 +279,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Endurecido `tools/inspect_nsp.py`: confere agora `ACID.signed_size == acid_size - 0x100`, exige o ACID FAC completo (mínimo 0x2C bytes) e valida que o FAC começa após o cabeçalho ACID.
 - O verificador mantém as checagens de perfil sysmodule Atmosphère (Program ID fora da faixa de aplicações, Production, PoolPartition_System), serviços/SVCs e comparação exata das permissões ACID FAC e ACI0 FAC (`SdCard` apenas).
 - Próxima etapa local: `git pull --ff-only` e executar o verificador no PFS0 já gerado. O binário não mudou desde o último build do Switch; esta alteração é no verificador/documentação.
+
+
+## Tipo de processo System explícito no NPDM — 16/12/2026
+- Revisão do código Atmosphère mostrou que `MakeProgramInfoFlag` determina Application/Applet/SystemModule a partir da KAC `ApplicationType` (CapabilityId 13); o valor 0 representa `ProgramInfoFlag_SystemModule`.
+- O manifesto não declarava essa capacidade explicitamente. Adicionado `program_type = "system"` em `switch/Cargo.toml`; Linkle serializa `system` como valor 0.
+- Atualizado `tools/inspect_nsp.py` para identificar cada KAC pelo ID codificado (trailing-zero count de `~word`), separar SyscallMask, ApplicationType e KernelVersion, e exigir exatamente um `ApplicationType=system`.
+- Verificação isolada da decodificação com as palavras KAC conhecidas: ThreadInfo=3, quatro máscaras syscall=4, ApplicationType=13, KernelVersion=14.
+- A geração do NPDM será validada no próximo build do Switch; nenhuma execução no console foi presumida.
