@@ -155,3 +155,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Falhas de HID, SOC, bind UDP, broadcast ou timeout são exibidas na tela e mantêm o aplicativo aberto até a saída pelo HOME, em vez de encerrar via `expect()`.
 - Objetivo do próximo teste no Azahar: verificar se a tela do checkpoint fica aberta antes de A; depois pressionar A para isolar a etapa SOC/UDP.
 - Alteração publicada em `3ds/src/main.rs`; build e teste no Azahar ainda pendentes.
+
+
+## Build do checkpoint de inicialização 3DS — 16/12/2026
+- Build local do cliente 3DS executado após atualizar a branch até `88e6f97`: `cargo 3ds build -p dswitch-3ds --release`.
+- **Compilação concluída com sucesso** em 2,15 s; o `cargo-3ds` gerou SMDH e 3DSX.
+- Artefato: `target/armv6k-nintendo-3ds/release/dswitch-3ds.3dsx`, 461 KiB.
+- SHA-256: `68f560c88aa8a0eb4929878d9a58aedf6a46cd7380d80ba26aeae13f47457842`.
+- Este resultado valida compilação/empacotamento, mas ainda não valida abertura no Azahar. Próximo checkpoint: confirmar que a tela de inicialização APT/GFX/HID permanece aberta antes de iniciar SOC/rede.
