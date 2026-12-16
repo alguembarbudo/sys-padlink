@@ -196,15 +196,15 @@ def parse_npdm(npdm: bytes) -> None:
                 "min_core": (word >> 16) & 0xFF,
                 "max_core": (word >> 24) & 0xFF,
             }
+        elif word & 0x7FFF == 0x3FFF:
+            value = word >> 15
+            kernel_versions.append(f"{value >> 4}.{value & 0xF}")
         elif word & 0xF == 0xF:
             group = (word >> 29) & 0x7
             mask = (word >> 5) & 0xFFFFFF
             for bit in range(24):
                 if mask & (1 << bit):
                     syscall_ids.add(group * 24 + bit)
-        elif word & 0x7FFF == 0x3FFF:
-            value = word >> 15
-            kernel_versions.append(f"{value >> 4}.{value & 0xF}")
 
     print(f"  KAC words ({len(words)}): " + " ".join(f"{word:08X}" for word in words))
     if thread_info:
