@@ -26,7 +26,9 @@ optimize_memory_allocation = false
 disable_device_address_space_merge = true
 is_production = true
 unqualified_approval = false
+# Linkle maps memory_region=2 to Atmosphere PoolPartition_System.
 memory_region = 2
+# Keep this custom sysmodule ID outside the application Program ID range.
 program_id = "0x430000000000ACDC"
 
 [package.metadata.nx.nsp.npdm.fs_access_control]
