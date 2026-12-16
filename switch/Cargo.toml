@@ -7,7 +7,7 @@ build = "build.rs"
 
 [dependencies]
 3dswitch-protocol = { path = "../protocol" }
-nx = { git = "https://github.com/aarch64-switch-rs/nx", tag = "0.6.0", features = ["socket", "fs"] }
+nx = { git = "https://github.com/aarch64-switch-rs/nx", tag = "0.6.0", features = ["fs"] }
 
 [build-dependencies]
 cc = "1.2"
@@ -33,7 +33,7 @@ program_id = "0x430000000000ACDC"
 flags = "0xffffffffffffffff"
 
 [package.metadata.nx.nsp.npdm.service_access_control]
-accessed_services = ["bsd:s", "hid:dbg", "fsp-srv"]
+accessed_services = ["bsd:s", "hid:dbg", "fsp-srv", "set:sys"]
 hosted_services = []
 
 [package.metadata.nx.nsp.npdm.kernel_capabilities]
