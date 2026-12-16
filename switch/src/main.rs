@@ -99,7 +99,7 @@ unsafe fn libnx_deallocate(address: *mut u8) {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn __libnx_alloc(size: usize) -> *mut u8 {
-    libnx_allocate(align_of::<usize>(), size)
+    libnx_allocate(align_of::<u128>(), size)
 }
 
 #[unsafe(no_mangle)]
