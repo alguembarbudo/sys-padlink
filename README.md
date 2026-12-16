@@ -57,6 +57,17 @@ cargo nx build -p dswitch-switch --release
 
 O pacote Switch está configurado como NSP/sysmodule porque a API de controle virtual `hiddbg` precisa desse contexto. O identificador de programa inicial do protótipo é `0x430000000000ACDC`; ele é distinto do identificador do Sys-PadLink original e deve permanecer exclusivo na instalação local.
 
+
+### Inspecionar o NSP gerado
+
+O verificador abaixo é somente leitura: lista as entradas PFS0, confere o executável NSO e valida estruturalmente os blocos META, ACID e ACI0 do NPDM, incluindo Program ID, serviços e SVCs.
+
+```bash
+python tools/inspect_nsp.py target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp
+```
+
+O verificador não valida a assinatura criptográfica Nintendo nem comprova instalação ou execução no console. O perfil atual do `cargo-nx` gera ACID com assinatura vazia (`AcidBehavior::Empty`); o uso depende do ambiente de firmware/homebrew e de suas políticas de assinatura.
+
 ## Controles
 
 | 3DS | Switch |
