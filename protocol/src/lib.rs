@@ -3,7 +3,6 @@
 //! Wire protocol shared by the Nintendo 3DS client and Switch receiver.
 
 pub const PORT: u16 = 6000;
-pub const CLIENT_PORT: u16 = 6001;
 pub const MAGIC: u16 = 0x3276;
 pub const PACKET_SIZE: usize = 25;
 
