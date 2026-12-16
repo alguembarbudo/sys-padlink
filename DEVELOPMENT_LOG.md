@@ -395,3 +395,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - A revisão do fluxo contra libnx e sys-botbase confirma que `FullKey3`, interface Bluetooth, work buffer alinhado de 0x1000 bytes e a sequência attach/set-state correspondem ao padrão HDLS utilizado por projetos existentes.
 - Próxima evidência necessária: conteúdo (ou ausência) de `sdmc:/3dswitch-rust.log`. O código atual registra tentativa, etapa HDLS e Result; isso permitirá distinguir falha em SM, set:sys, hid:dbg, criação do work buffer, attach do dispositivo, publicação do estado ou verificação.
 - Não iniciar ainda o cliente 3DS nem fazer outro rebuild sem obter esse diagnóstico.
+
+## Diagnóstico ausente e retry de montagem do log SD — 16/12/2026
+- O usuário confirmou que, após instalar a build `e5a86af5d385e3f4b584a20f049fa545e6bddadf0557b92b4a9a21017330467f` e reiniciar com `boot2.flag`, o controle virtual não apareceu e o arquivo `sdmc:/3dswitch-rust.log` também não foi criado.
+- A revisão identificou que `open_diagnostic_log()` só era chamado uma vez no início do `main()`. Em boot2, se `fsp-srv`/SD ainda não estivesse disponível nesse instante, o receiver continuava sem log e não repetia a inicialização, mesmo durante os 30 retries de hiddbg.
+- Também foi evitado chamar `initialize_fspsrv_session()` novamente quando a sessão já estiver inicializada; a crate `nx 0.6.0` contém uma asserção de debug contra inicialização duplicada. A montagem SD passa a ser controlada por estado para não duplicar mounts.
+- Alterado `switch/src/main.rs` no commit `76d5e95`: o receiver agora tenta abrir o log após cada falha de hiddbg, durante as tentativas de rede e periodicamente no loop UDP; após cada linha, solicita flush do arquivo. A tentativa FSP foi retirada do início, para não tocar no serviço de arquivos antes de tentar anexar o controle.
+- A alteração é diagnóstica e não muda o protocolo UDP nem a sequência HDLS. **Build e novo teste físico ainda pendentes.**
+- Próxima etapa: atualizar a branch, compilar e inspecionar o NSP; repetir o boot2 e procurar `sdmc:/3dswitch-rust.log`. Se o arquivo continuar ausente, investigar se o boot2 realmente iniciou o entrypoint e/ou adicionar outro canal de diagnóstico que não dependa da montagem do SD.
