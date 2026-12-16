@@ -218,26 +218,42 @@ def parse_npdm(npdm: bytes) -> None:
     syscall_ids: set[int] = set()
     kernel_versions: list[str] = []
     thread_info = None
+    program_types: list[int] = []
 
     for word in words:
-        if word & 0xF == 0x7 and thread_info is None:
+        # Atmosphere KAC capability IDs are encoded as a run of low bits set
+        # to one; the ID is the trailing-zero count of ~word.
+        inverted = (~word) & 0xFFFFFFFF
+        capability_id = (
+            (inverted & -inverted).bit_length() - 1 if inverted else 32
+        )
+
+        if capability_id == 3 and thread_info is None:  # KernelFlags
             thread_info = {
                 "highest": (word >> 4) & 0x3F,
                 "lowest": (word >> 10) & 0x3F,
                 "min_core": (word >> 16) & 0xFF,
                 "max_core": (word >> 24) & 0xFF,
             }
-        elif word & 0x7FFF == 0x3FFF:
-            value = word >> 15
-            kernel_versions.append(f"{value >> 4}.{value & 0xF}")
-        elif word & 0xF == 0xF:
+        elif capability_id == 4:  # SyscallMask
             group = (word >> 29) & 0x7
             mask = (word >> 5) & 0xFFFFFF
             for bit in range(24):
                 if mask & (1 << bit):
                     syscall_ids.add(group * 24 + bit)
+        elif capability_id == 13:  # ApplicationType / MiscParams
+            program_types.append((word >> 14) & 0x7)
+        elif capability_id == 14:  # KernelVersion
+            value = word >> 15
+            kernel_versions.append(f"{value >> 4}.{value & 0xF}")
 
     print(f"  KAC words ({len(words)}): " + " ".join(f"{word:08X}" for word in words))
+    type_names = {0: "system", 1: "application", 2: "applet", 3: "invalid"}
+    print(
+        "  ApplicationType capabilities: "
+        + (", ".join(type_names.get(value, f"unknown({value})") for value in program_types)
+           or "(ausente; default do loader)")
+    )
     if thread_info:
         print("  Thread limits: "
               f"priority={thread_info['highest']}..{thread_info['lowest']}, "
@@ -282,6 +298,8 @@ def parse_npdm(npdm: bytes) -> None:
     need(not missing_svcs, "SVCs obrigatórias ausentes: " +
          ", ".join(f"{EXPECTED_SYSCALLS[x]}(0x{x:02X})" for x in sorted(missing_svcs)))
     need(bool(flags & 1), "NPDM não está marcado como 64-bit")
+    need(program_types == [0],
+         f"KAC deve declarar exatamente um ApplicationType=system (0), encontrado: {program_types}")
     need(thread_info is not None, "KAC não contém ThreadInfo")
     need(thread_info["highest"] == 63 and thread_info["lowest"] == 24,
          "limites de prioridade do NPDM divergem do manifesto")
