@@ -293,3 +293,9 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - O verificador agora lê SAC e KAC do ACID em adição ao FAC e compara os serviços e os bytes de KAC com os limites correspondentes do ACI0.
 - Isso replica as relações importantes para a validação de capacidades: serviços solicitados devem estar autorizados e os KAC de ACI0 precisam corresponder ao perfil permitido em ACID.
 - A comparação estática foi adicionada em `tools/inspect_nsp.py`; ainda precisa ser executada no ambiente local contra o artefato PFS0 recém-gerado após adicionar `program_type = "system"`.
+
+
+## Offset exato do ACID FAC conferido contra Linkle — 16/12/2026
+- Ajustado o verificador para exigir o offset ACID FAC exato `0x240` e o tamanho exato `0x2C` emitidos pelo Linkle utilizado por `cargo-nx`.
+- O offset considera os 0x100 bytes da assinatura ACID mais a estrutura `Acid` completa de 0x140 bytes (incluindo a chave pública NCA); a validação anterior só exigia um limite inferior mais permissivo.
+- A mudança é somente no verificador. O próximo rebuild do Switch já incluirá a nova capacidade `program_type = "system"`; em seguida, o NPDM gerado deve passar pela versão endurecida do inspector.
