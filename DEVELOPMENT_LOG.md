@@ -239,3 +239,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Artefato: `target/armv6k-nintendo-3ds/release/dswitch-3ds.3dsx`, 469 KiB.
 - SHA-256: `bfd24d098a51c929e9593b3b09be4a162621e09b3aa0d6824b35b4316f3fe25d`.
 - O build valida que o heartbeat/diagnóstico compila, mas o comportamento contínuo de envio/ACK ainda depende de novo teste no Azahar e no mock atualizado.
+
+
+## Recepção UDP não bloqueante no cliente 3DS — 16/12/2026
+- Após o usuário observar que o mock recebe a descoberta e somente um pacote de entrada, a sequência do loop foi revista.
+- Hipótese técnica: `recv_from()` com `set_read_timeout(1 ms)` pode bloquear no backend de socket do 3DS. Como o mock só envia ACK após 12 pacotes, isso pode criar espera circular depois do primeiro datagrama.
+- Substituído o timeout de leitura por `UdpSocket::set_nonblocking(true)`. O loop já trata `WouldBlock` como ausência normal de dados; assim a leitura não deve impedir o envio contínuo de controles.
+- Alteração publicada em `3ds/src/main.rs` no commit `f1d4a7b`.
+- Build e teste no Azahar ainda pendentes; esta é uma correção baseada na análise do fluxo, não um resultado de runtime confirmado.
