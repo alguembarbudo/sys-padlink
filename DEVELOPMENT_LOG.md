@@ -328,3 +328,12 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Commits: `2fbc183` (NPDM) e `6f2aa35` (inspector).
 - **Interpretação ainda pendente:** a instrução que falhou foi identificada, mas PC/LR não distinguem sozinhos um retorno normal do `main()` de um encerramento pelo caminho de panic/abort. Após rebuild e boot, verificar `sdmc:/3dswitch-rust.log`: mensagens de falha de hiddbg/rede apontam o código original; ausência do arquivo sugere falha antes da entrada em `main()` ou antes de abrir o log.
 - Próxima etapa: reconstruir o receiver, confirmar que o inspector lista 17 SVCs incluindo `ExitProcess`, testar no Switch e trazer o conteúdo de `sdmc:/3dswitch-rust.log` (ou confirmar que o arquivo não foi criado). Nenhum build/hardware test foi executado por esta atualização remota.
+
+
+## Rebuild com ExitProcess autorizado — 16/12/2026
+- Após atualizar o checkout até `bd22ef0`, o usuário executou o build no terminal MSYS2 com `cargo nx build -p dswitch-switch --release`; o cargo-nx concluiu a geração do PFS0.
+- O inspector foi executado sobre `target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp` e aprovou integralmente PFS0, NSO0 e NPDM.
+- NPDM confirmou 17 SVCs incluindo `ExitProcess (0x07)`; KAC e ApplicationType permanecem coerentes, ACID/ACI0 FAC continuam restritos a SdCard, serviços preservados e assinatura ACID vazia no perfil de sysmodule customizado.
+- Artefato: 67.203 bytes; SHA-256 `b7664a8edafe2bd5c58dfbbbe73b24dd1a67f8ce9f0bde335315d254d4038aa5`.
+- O tempo do cargo foi 0,15 s, compatível com rebuild incremental/repacotamento após mudança apenas de metadados NPDM; não houve mudança do código principal do NSO nesta etapa.
+- A validação foi estrutural, não de execução. O teste de boot no Switch e a leitura de `sdmc:/3dswitch-rust.log` ainda estão pendentes. Manter o procedimento controlado: substituir primeiro o PFS0 em `sdmc:/atmosphere/contents/430000000000ACDC/exefs.nsp`, habilitar o boot2 somente para o teste e registrar o log resultante.
