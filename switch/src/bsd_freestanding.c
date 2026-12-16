@@ -24,6 +24,7 @@
  */
 
 #define NX_SERVICE_ASSUME_NON_DOMAIN
+#include <switch.h>
 // libnx declares its last-BSD-status values as TLS. This target has no PT_TLS.
 #define __thread
 #include <errno.h>
