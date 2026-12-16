@@ -60,7 +60,6 @@ fn main() {
         panic!("Headers ou bibliotecas libnx não encontrados em DEVKITPRO");
     }
 
-    let libc_lib = find_library_dir(&compiler, "libc.a");
     let libgcc_lib = find_library_dir(&compiler, "libgcc.a");
 
     cc::Build::new()
@@ -71,6 +70,9 @@ fn main() {
         .flag("-D__SWITCH__")
         .flag("-march=armv8-a+crc+crypto")
         .flag("-mtune=cortex-a57")
+        .flag("-mtp=soft")
+        .flag("-fPIC")
+        .flag("-ftls-model=local-exec")
         .warnings(true)
         .compile("3dswitch_hiddbg_bridge");
 
@@ -112,19 +114,18 @@ fn main() {
         panic!("switch_crt0.o ainda está presente na cópia filtrada de libnx.a");
     }
 
-    // Rust uses rust-lld directly, so link the newlib C helpers and libgcc
-    // explicitly. The network bridge uses raw BSD service calls and does not
-    // pull the devoptab/libsysbase POSIX socket layer.
+    // The default libnx allocator delegates to newlib malloc/free. The Rust nx
+    // runtime provides strong __libnx_* hooks backed by its initialized heap,
+    // so neither libc nor libsysbase needs to be linked for this raw-BSD bridge.
     println!("cargo:rustc-link-search=native={}", out_dir.display());
     println!("cargo:rustc-link-search=native={}", libnx_lib.display());
-    println!("cargo:rustc-link-search=native={}", libc_lib.display());
     println!("cargo:rustc-link-search=native={}", libgcc_lib.display());
     println!("cargo:rustc-link-arg=--start-group");
     println!("cargo:rustc-link-arg=-lnx_nocrt0");
-    println!("cargo:rustc-link-arg=-lc");
     println!("cargo:rustc-link-arg=-lgcc");
     println!("cargo:rustc-link-arg=--end-group");
     println!("cargo:rerun-if-changed=src/hiddbg_bridge.c");
+    println!("cargo:rerun-if-changed=src/main.rs");
     println!("cargo:rerun-if-changed={}", libnx_archive.display());
     println!("cargo:rerun-if-env-changed=DEVKITPRO");
 }
