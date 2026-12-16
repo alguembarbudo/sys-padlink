@@ -359,18 +359,17 @@ int main(int argc, char *argv[])
 	}
 #endif
 
-	/* Do not run the sysmodule loop if PSC registration failed. */
+	/* PSC improves sleep/wake handling, but it must not gate UDP discovery.
+	 * The network server remains useful when PSC registration is unavailable. */
 	if (!power_is_ready())
 	{
 #ifdef DEBUG
 		if (arq != NULL)
 		{
-			fprintf(arq, "ABORT: PSC power registration failed; sysmodule remains inactive.\n");
-			fclose(arq);
-			arq = NULL;
+			fprintf(arq, "WARN: PSC registration unavailable; continuing with UDP.\n");
+			fflush(arq);
 		}
 #endif
-		return (1);
 	}
 	/* Start UDP diagnostics even when Hiddbg/work-buffer setup failed. */
 	init_result = init_all();
