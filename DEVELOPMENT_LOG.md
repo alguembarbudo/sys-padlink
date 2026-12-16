@@ -222,3 +222,5 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - O mock PC passou a usar timeout de 1 segundo e informa quando fica sem datagramas, mostrando o total válido recebido.
 - Objetivo do próximo teste: localizar se o loop segue ativo, se o contador tx avança, se ACK retorna e se o host deixa de receber pacotes.
 - Build e teste no Azahar após essa instrumentação ainda pendentes.
+
+- Revisão da própria instrumentação encontrou que o contador `frames` do heartbeat estava declarado, mas não era incrementado. Corrigido antes do próximo teste; commit `c89ef97`.
