@@ -24,6 +24,7 @@ def main() -> None:
 
     packets = 0
     client = None
+    last_state = None
     try:
         while True:
             data, address = sock.recvfrom(256)
@@ -46,13 +47,15 @@ def main() -> None:
             buttons, right_x, right_y, left_x, left_y = struct.unpack_from("<Iiiii", data, 5)
             packets += 1
 
-            if packets == 1 or packets % 60 == 0:
+            state = (packet_type, buttons, right_x, right_y, left_x, left_y)
+            if state != last_state or packets % 60 == 0:
                 print(
                     f"Pacotes={packets} tipo=0x{packet_type:02X} "
                     f"botoes=0x{buttons:08X} "
                     f"R=({right_x},{right_y}) L=({left_x},{left_y})",
                     flush=True,
                 )
+                last_state = state
 
             if packets % 12 == 0:
                 sock.sendto(DISCOVERY_ACK, address)
