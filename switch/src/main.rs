@@ -1,0 +1,163 @@
+#![no_std]
+#![no_main]
+
+extern crate alloc;
+extern crate nx;
+
+use core::fmt::Write;
+use core::net::Ipv4Addr;
+use core::panic;
+
+use nx::diag::abort;
+use nx::diag::log::lm::LmLogger;
+use nx::fs::{self, FileOpenOption};
+use nx::socket::net::UdpSocket;
+use nx::{svc, util};
+
+use 3dswitch_protocol::{
+    DISCOVERY_ACK, DISCOVERY_REQUEST, DISCOVERY_RESPONSE, HAS_BUTTONS, HAS_LEFT_ANALOG,
+    InputPacket, PORT,
+};
+
+unsafe extern "C" {
+    fn hiddbg_bridge_init() -> i32;
+    fn hiddbg_bridge_apply(buttons: u32, left_x: i32, left_y: i32) -> i32;
+    fn hiddbg_bridge_shutdown();
+}
+
+nx::rrt0_define_module_name!("3dswitch-switch");
+
+#[unsafe(no_mangle)]
+pub fn initialize_heap(hbl_heap: util::PointerAndSize) -> util::PointerAndSize {
+    if hbl_heap.is_valid() {
+        hbl_heap
+    } else {
+        let heap_size: usize = 0x0200_0000;
+        let heap_address = svc::set_heap_size(heap_size).unwrap();
+        util::PointerAndSize::new(heap_address, heap_size)
+    }
+}
+
+#[unsafe(no_mangle)]
+pub fn main() {
+    fs::initialize_fspsrv_session().expect("Falha ao iniciar serviço de arquivos");
+    fs::mount_sd_card("sdmc").expect("Falha ao montar SD");
+
+    let mut log_file = fs::open_file(
+        "sdmc:/3dswitch-rust.log",
+        FileOpenOption::Append() | FileOpenOption::Create() | FileOpenOption::Write(),
+    )
+    .expect("Não foi possível abrir 3dswitch-rust.log");
+
+    let bridge_result = unsafe { hiddbg_bridge_init() };
+    if bridge_result != 0 {
+        let _ = writeln!(log_file, "Falha ao iniciar controle virtual: {:#010x}", bridge_result);
+        unsafe { hiddbg_bridge_shutdown() };
+        return;
+    }
+    let _ = writeln!(log_file, "3DSWITCH Rust iniciado; controle virtual anexado.");
+
+    if let Err(error) = nx::socket::initialize(
+        nx::service::bsd::BsdSrvkind::System,
+        Default::default(),
+        None,
+        nx::socket::Paralellism::One,
+    ) {
+        let _ = writeln!(
+            log_file,
+            "Falha ao iniciar rede: {}-{}",
+            error.get_module(),
+            error.get_description()
+        );
+        unsafe { hiddbg_bridge_shutdown() };
+        return;
+    }
+
+    let socket = match UdpSocket::bind(Ipv4Addr::UNSPECIFIED, Some(PORT)) {
+        Ok(socket) => socket,
+        Err(error) => {
+            let _ = writeln!(
+                log_file,
+                "Falha ao abrir UDP: {}-{}",
+                error.get_module(),
+                error.get_description()
+            );
+            unsafe { hiddbg_bridge_shutdown() };
+            return;
+        }
+    };
+
+    let _ = writeln!(log_file, "Aguardando o 3DS em UDP/{}.", PORT);
+
+    let mut buffer = [0u8; 128];
+    let mut idle_ticks: u32 = 0;
+    let mut active = false;
+    let mut packet_count: u32 = 0;
+
+    loop {
+        match socket.recv_from_non_blocking(&mut buffer) {
+            Ok(Some((length, address, source_port))) => {
+                let datagram = &buffer[..length];
+
+                if datagram == DISCOVERY_REQUEST {
+                    let _ = socket.send_to(DISCOVERY_RESPONSE, (address, source_port));
+                } else if let Some(packet) = InputPacket::decode(datagram) {
+                    idle_ticks = 0;
+
+                    let buttons = if packet.packet_type & HAS_BUTTONS != 0 {
+                        packet.buttons
+                    } else {
+                        0
+                    };
+                    let (left_x, left_y) = if packet.packet_type & HAS_LEFT_ANALOG != 0 {
+                        (packet.left_x, packet.left_y)
+                    } else {
+                        (0, 0)
+                    };
+
+                    let result = unsafe { hiddbg_bridge_apply(buttons, left_x, left_y) };
+                    if result != 0 {
+                        let _ = writeln!(log_file, "Falha ao atualizar controle: {:#010x}", result);
+                    }
+
+                    if !active {
+                        let _ = writeln!(log_file, "3DS conectado: {}:{}", address, source_port);
+                        active = true;
+                    }
+
+                    packet_count = packet_count.wrapping_add(1);
+                    if packet_count % 12 == 0 {
+                        let _ = socket.send_to(DISCOVERY_ACK, (address, source_port));
+                    }
+                }
+            }
+            Ok(None) => {}
+            Err(error) => {
+                let _ = writeln!(
+                    log_file,
+                    "Erro UDP: {}-{}",
+                    error.get_module(),
+                    error.get_description()
+                );
+            }
+        }
+
+        idle_ticks = idle_ticks.saturating_add(1);
+        if active && idle_ticks >= 400 {
+            let result = unsafe { hiddbg_bridge_apply(0, 0, 0) };
+            let _ = writeln!(
+                log_file,
+                "Tempo limite de entrada; controle neutralizado (resultado {:#010x}).",
+                result
+            );
+            active = false;
+        }
+
+        svc::sleep_thread(5_000_000).unwrap();
+    }
+}
+
+#[panic_handler]
+fn panic_handler(info: &panic::PanicInfo) -> ! {
+    util::simple_panic_handler::<LmLogger>(info, abort::AbortLevel::FatalThrow())
+}

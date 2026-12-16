@@ -1,0 +1,60 @@
+[package]
+name = "3dswitch-switch"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[dependencies]
+3dswitch-protocol = { path = "../protocol" }
+nx = { git = "https://github.com/aarch64-switch-rs/nx", tag = "0.6.0", features = ["socket", "fs"] }
+
+[build-dependencies]
+cc = "1.2"
+
+[package.metadata.nx.nsp.npdm]
+name = "3DSWITCH"
+signature_key_generation = 0
+main_thread_stack_size = "0x00024000"
+main_thread_priority = 42
+main_thread_core_number = 3
+system_resource_size = 0
+version = 0
+address_space_type = 3
+is_64_bit = true
+optimize_memory_allocation = false
+disable_device_address_space_merge = true
+is_production = true
+unqualified_approval = false
+memory_region = 2
+program_id = "0x430000000000ACDC"
+
+[package.metadata.nx.nsp.npdm.fs_access_control]
+flags = "0xffffffffffffffff"
+
+[package.metadata.nx.nsp.npdm.service_access_control]
+accessed_services = ["bsd:s", "hid:dbg", "fsp-srv"]
+hosted_services = []
+
+[package.metadata.nx.nsp.npdm.kernel_capabilities]
+highest_priority = 63
+lowest_priority = 24
+max_core_number = 3
+min_core_number = 3
+enable_system_calls = [
+    "SetHeapSize",
+    "CreateThread",
+    "StartThread",
+    "ExitThread",
+    "SleepThread",
+    "ConnectToNamedPort",
+    "SendSyncRequest",
+    "CloseHandle",
+    "CreateEvent",
+    "WaitSynchronization",
+    "CreateTransferMemory",
+    "MapTransferMemory",
+    "UnmapTransferMemory",
+    "GetSystemTick"
+]
+kernel_version = "6.0"

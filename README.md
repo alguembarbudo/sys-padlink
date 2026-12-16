@@ -1,39 +1,72 @@
-# Sys-PadLink
+# 3DSWITCH Rust — protótipo independente
 
-Sys-PadLink is a sysmodule for the Nintendo Switch that allows you to use inputs from a Nintendo 3DS as a Pro Controller for the Nintendo Switch.
+Protótipo separado para usar o Nintendo 3DS como controle virtual do Nintendo Switch, pela mesma rede Wi-Fi.
 
-## Features
+> Este projeto está na branch `prototype/3dswitch-rust`. Ela tem uma árvore de arquivos própria. A branch `main` do Sys-PadLink não é alterada.
 
-- Use your Nintendo 3DS as a Pro Controller for the Nintendo Switch
-- Seamless integration with the Nintendo Switch system
-- Low latency input for a smooth gaming experience
+## Componentes
 
-## Installation
+- `3ds/`: cliente homebrew Rust para Nintendo 3DS, usando `ctru-rs`.
+- `switch/`: receptor Rust para Switch, usando `nx` para rede e uma pequena ponte C/libnx isolada exclusivamente para a API `hiddbg` que cria e atualiza o controle virtual.
+- `protocol/`: protocolo binário compartilhado pelos dois consoles, sem dependências externas.
 
-1. Download the latest release of Sys-PadLink from the [releases page](https://github.com/yourusername/sys-padlink/releases).
-2. Extract the contents of the zip file to the root of your SD card.
-3. Insert the SD card into your Nintendo Switch.
-4. Reboot your Nintendo Switch into custom firmware (CFW).
-5. Sys-PadLink should now be installed and ready to use.
+O cliente 3DS localiza o receptor por broadcast UDP na porta 6000. Depois envia os botões e o Circle Pad. O Switch responde ao anúncio e envia confirmações periódicas para que o 3DS detecte a perda de conexão.
 
-## Usage
+## Requisitos
 
-1. Turn on your Nintendo Switch and ensure it is running custom firmware (CFW).
-2. Launch the Sys-PadLink sysmodule from the homebrew menu.
-3. Turn on your Nintendo 3DS and connect it to the same network as your Nintendo Switch.
-4. Open the Sys-PadLink application on your Nintendo 3DS.
-5. Follow the on-screen instructions to pair your 3DS with your Switch.
-6. Once paired, you can start using your 3DS as a Pro Controller for your Nintendo Switch.
+- devkitPro instalado, com `devkitARM`, `libctru`, `devkitA64` e `libnx`.
+- Rust instalado.
+- Para o 3DS: `cargo-3ds` e suporte de compilação Rust para `armv6k-nintendo-3ds`.
+- Para o Switch: `rust-src`, toolchain nightly e `cargo-nx`.
+- Os dois consoles na mesma rede local Wi-Fi.
 
-## Contributing
+## Obter o projeto
 
-We welcome contributions to Sys-PadLink! If you have any ideas, suggestions, or bug reports, please open an issue or submit a pull request on our [GitHub repository](https://github.com/yourusername/sys-padlink).
+Clone diretamente a branch do protótipo:
 
-## License
+```bash
+git clone --branch prototype/3dswitch-rust https://github.com/alguembarbudo/sys-padlink.git 3dswitch-rust
+cd 3dswitch-rust
+```
 
-This project is licensed under the MIT License. See the [LICENSE](https://github.com/yourusername/sys-padlink/blob/main/LICENSE) file for more details.
+## Compilar o cliente 3DS
 
-## Acknowledgements
+```bash
+cargo install cargo-3ds --git https://github.com/rust3ds/cargo-3ds
+cargo 3ds build -p 3dswitch-3ds --release
+```
 
-- Thanks to the homebrew community for their continuous support and contributions.
-- Special thanks to the developers of the tools and libraries that made this project possible.
+O artefato gerado pelo `cargo-3ds` é o homebrew do 3DS.
+
+## Compilar o receptor do Switch
+
+```bash
+rustup component add rust-src
+cargo install cargo-nx --git https://github.com/aarch64-switch-rs/cargo-nx
+cargo nx build --path switch --release
+```
+
+O pacote Switch está configurado como NSP/sysmodule porque a API de controle virtual `hiddbg` precisa desse contexto. O identificador de programa inicial do protótipo é `0x430000000000ACDC`; ele é distinto do identificador do Sys-PadLink original e deve permanecer exclusivo na instalação local.
+
+## Controles
+
+| 3DS | Switch |
+|---|---|
+| A / B / X / Y | A / B / X / Y |
+| D-Pad | D-Pad |
+| L / R | ZL / ZR |
+| Start / Select | + / - |
+| Circle Pad | Analógico esquerdo |
+
+Segurar Start + Select encerra o cliente 3DS. Se os pacotes deixarem de chegar por aproximadamente dois segundos, o receptor zera os botões e o analógico para evitar entrada presa.
+
+## Protocolo
+
+- UDP porta 6000 no Switch; porta local 6001 no 3DS.
+- Assinatura `0x3276`, little-endian.
+- Pacote fixo de 25 bytes, com o layout do protótipo C anterior.
+- O analógico esquerdo usa os campos `analog_left_x/y` e o bit `HAS_LEFT_ANALOG`.
+
+## Estado da implementação
+
+Esta é a primeira base Rust do protótipo. Os arquivos foram preparados no GitHub; ainda precisam da compilação cruzada local e do teste nos consoles. A camada `hiddbg` usa libnx por FFI C, isolada em `switch/src/hiddbg_bridge.c`. Não é uma reescrita do Sys-PadLink e não altera a branch `main`.

@@ -1,0 +1,9 @@
+[package]
+name = "3dswitch-3ds"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ctru = "0.7.1"
+3dswitch-protocol = { path = "../protocol" }

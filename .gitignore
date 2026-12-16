@@ -1,10 +1,11 @@
-build
-exefs
-*.nsp
+target/
+**/target/
 *.elf
-*.npdm
+*.nro
+*.nsp
 *.nso
+*.npdm
 *.3dsx
+*.cia
 *.smdh
-homebrew_test/*
-read-controls/*
+*.map
