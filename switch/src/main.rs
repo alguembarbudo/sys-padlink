@@ -11,7 +11,6 @@ use core::panic;
 use nx::diag::abort;
 use nx::diag::log::lm::LmLogger;
 use nx::fs::{self, FileOpenOption};
-use nx::socket::net::UdpSocket;
 use nx::{svc, util};
 
 use 3dswitch_protocol::{
@@ -23,6 +22,21 @@ unsafe extern "C" {
     fn hiddbg_bridge_init() -> i32;
     fn hiddbg_bridge_apply(buttons: u32, left_x: i32, left_y: i32) -> i32;
     fn hiddbg_bridge_shutdown();
+
+    fn switch_net_init() -> i32;
+    fn switch_net_recv(
+        buffer: *mut u8,
+        capacity: usize,
+        source_ip: *mut u32,
+        source_port: *mut u16,
+    ) -> i32;
+    fn switch_net_send(
+        data: *const u8,
+        length: usize,
+        destination_ip: u32,
+        destination_port: u16,
+    ) -> i32;
+    fn switch_net_shutdown();
 }
 
 nx::rrt0_define_module_name!("3dswitch-switch");
@@ -57,35 +71,13 @@ pub fn main() {
     }
     let _ = writeln!(log_file, "3DSWITCH Rust iniciado; controle virtual anexado.");
 
-    if let Err(error) = nx::socket::initialize(
-        nx::service::bsd::BsdSrvkind::System,
-        Default::default(),
-        None,
-        nx::socket::Paralellism::One,
-    ) {
-        let _ = writeln!(
-            log_file,
-            "Falha ao iniciar rede: {}-{}",
-            error.get_module(),
-            error.get_description()
-        );
+    let network_result = unsafe { switch_net_init() };
+    if network_result != 0 {
+        let _ = writeln!(log_file, "Falha ao iniciar rede UDP: {:#010x}", network_result);
+        unsafe { switch_net_shutdown() };
         unsafe { hiddbg_bridge_shutdown() };
         return;
     }
-
-    let socket = match UdpSocket::bind(Ipv4Addr::UNSPECIFIED, Some(PORT)) {
-        Ok(socket) => socket,
-        Err(error) => {
-            let _ = writeln!(
-                log_file,
-                "Falha ao abrir UDP: {}-{}",
-                error.get_module(),
-                error.get_description()
-            );
-            unsafe { hiddbg_bridge_shutdown() };
-            return;
-        }
-    };
 
     let _ = writeln!(log_file, "Aguardando o 3DS em UDP/{}.", PORT);
 
@@ -95,51 +87,74 @@ pub fn main() {
     let mut packet_count: u32 = 0;
 
     loop {
-        match socket.recv_from_non_blocking(&mut buffer) {
-            Ok(Some((length, address, source_port))) => {
-                let datagram = &buffer[..length];
+        let mut source_ip = 0u32;
+        let mut source_port = 0u16;
+        let received = unsafe {
+            switch_net_recv(
+                buffer.as_mut_ptr(),
+                buffer.len(),
+                &mut source_ip,
+                &mut source_port,
+            )
+        };
 
-                if datagram == DISCOVERY_REQUEST {
-                    let _ = socket.send_to(DISCOVERY_RESPONSE, (address, source_port));
-                } else if let Some(packet) = InputPacket::decode(datagram) {
-                    idle_ticks = 0;
+        if received > 0 {
+            let datagram = &buffer[..received as usize];
 
-                    let buttons = if packet.packet_type & HAS_BUTTONS != 0 {
-                        packet.buttons
-                    } else {
-                        0
+            if datagram == DISCOVERY_REQUEST {
+                let result = unsafe {
+                    switch_net_send(
+                        DISCOVERY_RESPONSE.as_ptr(),
+                        DISCOVERY_RESPONSE.len(),
+                        source_ip,
+                        source_port,
+                    )
+                };
+                if result != 0 {
+                    let _ = writeln!(log_file, "Falha ao responder descoberta: {:#010x}", result);
+                }
+            } else if let Some(packet) = InputPacket::decode(datagram) {
+                idle_ticks = 0;
+
+                let buttons = if packet.packet_type & HAS_BUTTONS != 0 {
+                    packet.buttons
+                } else {
+                    0
+                };
+                let (left_x, left_y) = if packet.packet_type & HAS_LEFT_ANALOG != 0 {
+                    (packet.left_x, packet.left_y)
+                } else {
+                    (0, 0)
+                };
+
+                let result = unsafe { hiddbg_bridge_apply(buttons, left_x, left_y) };
+                if result != 0 {
+                    let _ = writeln!(log_file, "Falha ao atualizar controle: {:#010x}", result);
+                }
+
+                if !active {
+                    let address = Ipv4Addr::from(source_ip.to_be_bytes());
+                    let _ = writeln!(log_file, "3DS conectado: {}:{}", address, source_port);
+                    active = true;
+                }
+
+                packet_count = packet_count.wrapping_add(1);
+                if packet_count % 12 == 0 {
+                    let result = unsafe {
+                        switch_net_send(
+                            DISCOVERY_ACK.as_ptr(),
+                            DISCOVERY_ACK.len(),
+                            source_ip,
+                            source_port,
+                        )
                     };
-                    let (left_x, left_y) = if packet.packet_type & HAS_LEFT_ANALOG != 0 {
-                        (packet.left_x, packet.left_y)
-                    } else {
-                        (0, 0)
-                    };
-
-                    let result = unsafe { hiddbg_bridge_apply(buttons, left_x, left_y) };
                     if result != 0 {
-                        let _ = writeln!(log_file, "Falha ao atualizar controle: {:#010x}", result);
-                    }
-
-                    if !active {
-                        let _ = writeln!(log_file, "3DS conectado: {}:{}", address, source_port);
-                        active = true;
-                    }
-
-                    packet_count = packet_count.wrapping_add(1);
-                    if packet_count % 12 == 0 {
-                        let _ = socket.send_to(DISCOVERY_ACK, (address, source_port));
+                        let _ = writeln!(log_file, "Falha ao enviar ACK: {:#010x}", result);
                     }
                 }
             }
-            Ok(None) => {}
-            Err(error) => {
-                let _ = writeln!(
-                    log_file,
-                    "Erro UDP: {}-{}",
-                    error.get_module(),
-                    error.get_description()
-                );
-            }
+        } else if received < 0 {
+            let _ = writeln!(log_file, "Erro UDP ao receber: {}", received);
         }
 
         idle_ticks = idle_ticks.saturating_add(1);
