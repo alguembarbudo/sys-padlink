@@ -179,3 +179,9 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Artefato `target/armv6k-nintendo-3ds/release/dswitch-3ds.3dsx`: 465 KiB.
 - SHA-256: `c5a15951fa9cca6521516b3927f060276191853ad5d0f473ae504086e6e71330`.
 - A compilação confirma a integração do bind UDP dinâmico, mas ainda não confirma a execução no Azahar nem o recebimento pelo mock UDP. Próximo teste: iniciar `tools/mock_receiver.py`, abrir este 3DSX no Azahar, pressionar A e observar a descoberta/pacotes.
+
+
+## Descoberta UDP confirmada no Azahar — 16/12/2026
+- O usuário confirmou execução do novo cliente no Azahar: socket UDP local dinâmico ativo em `0.0.0.0:51980`, rede pronta e mensagem `Receptor encontrado: 192.168.0.123`.
+- Isso confirma inicialização SOC/socket, envio do broadcast e recebimento da resposta de descoberta pelo cliente.
+- Ainda não há confirmação observada do recebimento dos pacotes de controle de 25 bytes pelo mock; aguarda-se a saída do terminal do mock para validar o tráfego contínuo de entrada e ACKs.
