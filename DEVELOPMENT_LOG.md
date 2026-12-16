@@ -85,7 +85,7 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Confirmado que `tmemCreateFromMemory` evita alocar a transfer memory, mas o objeto C `tmem.c` ainda contém o caminho alternativo `tmemCreate`, que referencia os hooks `__libnx_aligned_alloc` e `__libnx_free`.
 - A crate Rust `nx` inicializa seu `linked_list_allocator` no runtime antes de chamar `main()`. O receptor agora exporta implementações fortes de `__libnx_alloc`, `__libnx_aligned_alloc` e `__libnx_free`, usando esse heap e um cabeçalho de alocação para recuperar o layout na liberação.
 - Removida a vinculação direta de `libc.a`, que puxava newlib sem os seus hooks de inicialização. `libsysbase.a` também permanece fora; `libgcc.a` continua no grupo de link.
-- As opções de compilação C agora seguem o modelo Switch do devkitPro para TLS/PIC (`-mtp=soft`, `-fPIC`, `-ftls-model=local-exec`).
+- As opções de compilação C seguem o modelo Switch do devkitPro (`-mtp=soft`, `-fPIC`). A opção inicial `-ftls-model=local-exec` foi removida com a adaptação BSD, que não deve emitir referências TLS; foram adicionadas seções por função/dados para descartar wrappers BSD não usados.
 - **Validação local do novo link ainda pendente.** Não instalar o NSP nem considerar o receptor funcional até que o build conclua e o artefato seja revisado.
 
 
