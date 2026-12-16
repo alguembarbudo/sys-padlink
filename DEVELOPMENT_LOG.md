@@ -214,3 +214,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Próximo teste: rebuild do 3DS, reiniciar o mock atualizado, iniciar a rede e observar a sequência 12/24/36 no cliente e no mock, além dos ACKs.
 
 - Instrumentação adicional: o cliente 3DS também exibe o contador de ACKs UDP recebidos, permitindo verificar o caminho de retorno do mock ao Azahar.
+
+
+## Heartbeat de sessão UDP 3DS/mock — 16/12/2026
+- A ausência de pacotes após o primeiro não estava explicada apenas pelos contadores antigos; instrumentação estendida para resumir a cada segundo o número de frames do loop, pedidos de descoberta, datagramas enviados, ACKs recebidos, erros de envio/recepção e peer atual.
+- O cliente agora contabiliza e relata erros inesperados de recepção, além dos erros de envio.
+- O mock PC passou a usar timeout de 1 segundo e informa quando fica sem datagramas, mostrando o total válido recebido.
+- Objetivo do próximo teste: localizar se o loop segue ativo, se o contador tx avança, se ACK retorna e se o host deixa de receber pacotes.
+- Build e teste no Azahar após essa instrumentação ainda pendentes.
