@@ -55,18 +55,26 @@ cd switch
 cargo nx build -p dswitch-switch --release
 ```
 
-O receptor gera um PFS0 de ExeFS com `main` e `main.npdm` (o `cargo-nx` dá ao arquivo a extensão `.nsp`). Isso **não é um NSP instalável como título por um instalador comum**: é um pacote de substituição de ExeFS para o loader do Atmosphère. O ID do programa é `0x430000000000ACDC`; o arquivo PFS0 pode ser usado como `sdmc:/atmosphere/contents/430000000000ACDC/exefs.nsp`, conforme a documentação do loader do Atmosphère. Só avance para o teste de carregamento depois de conferir o NPDM com `tools/inspect_nsp.py`. O ID deve permanecer exclusivo na instalação local.
+O receptor gera um PFS0 de ExeFS com `main` e `main.npdm` (o `cargo-nx` dá ao arquivo a extensão `.nsp`). Isso **não é um NSP instalável como título por um instalador comum**: é um pacote de substituição de ExeFS para o loader do Atmosphère. O ID exclusivo deste protótipo é `0x430000000000ACDC`.
 
+### Validar o NPDM
 
-### Inspecionar o NSP gerado
-
-O verificador abaixo é somente leitura: lista as entradas PFS0, confere o executável NSO e valida estruturalmente os blocos META, ACID e ACI0 do NPDM, incluindo Program ID, serviços e SVCs.
+O verificador é somente leitura: lista as entradas PFS0, confirma o executável NSO e valida META, ACID e ACI0. Também compara as permissões de filesystem do ACID (limites) e ACI0 (solicitação), verifica `PoolPartition_System` e rejeita Program IDs dentro da faixa de aplicações.
 
 ```bash
 python tools/inspect_nsp.py target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp
 ```
 
-O verificador não valida a assinatura criptográfica Nintendo nem comprova instalação ou execução no console. O perfil atual do `cargo-nx` gera ACID com assinatura vazia (`AcidBehavior::Empty`); o uso depende do ambiente de firmware/homebrew e de suas políticas de assinatura.
+### Carregar como sysmodule personalizado no Atmosphère
+
+O pacote deve ser usado como substituição de ExeFS e iniciado pelo boot2 do Atmosphère, não instalado como título:
+
+- PFS0 de ExeFS: `sdmc:/atmosphere/contents/430000000000ACDC/exefs.nsp`
+- Crie um arquivo vazio de sinalização: `sdmc:/atmosphere/contents/430000000000ACDC/flags/boot2.flag`
+
+O Atmosphère documenta `flags/boot2.flag` para iniciar um programa durante o boot2. Esse fluxo inicia o módulo personalizado com `StorageId::None`. O ID `0x430000000000ACDC` está fora da faixa de aplicações (`0x0100000000010000..0x01FFFFFFFFFFFFFF`). Nessa combinação — sysmodule personalizado, ID não-aplicação e `StorageId::None` — o loader atual não faz a verificação de assinatura ACID usada para aplicações/conteúdo instalado. Portanto, a assinatura ACID vazia gerada pelo `cargo-nx` **não é, por si só, um bloqueio para este fluxo específico**; isso não autoriza reutilizar esse NPDM para um ID de aplicação ou outro modo de lançamento.
+
+Antes de habilitar `boot2.flag`, confira que `tools/inspect_nsp.py` passou. O teste de carregamento no Switch físico ainda está pendente. Para desativar o autostart, remova `flags/boot2.flag` do SD.
 
 ## Controles
 
