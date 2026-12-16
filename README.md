@@ -79,3 +79,5 @@ Segurar Start + Select encerra o cliente 3DS. Se os pacotes deixarem de chegar p
 ## Estado da implementação
 
 Primeira base Rust enviada ao GitHub. A descoberta, o protocolo e o mapeamento são Rust; a ponte C chama apenas libnx para iniciar os sockets de rede e operar o serviço `hiddbg`. A compilação cruzada e os testes nos consoles ainda precisam ser executados. Não é uma reescrita do Sys-PadLink e não altera a branch `main`.
+
+Na etapa de build do receptor, o script cria uma cópia privada de `libnx.a` sem `switch_crt0.o`, pois o runtime Rust `nx` já fornece o símbolo `_start`. O arquivo original instalado pelo devkitPro não é modificado.
