@@ -46,9 +46,12 @@ O artefato gerado pelo `cargo-3ds` é o homebrew do 3DS.
 
 ## Compilar o receptor do Switch
 
+A pasta `switch/.cargo` habilita `build-std` apenas para o receptor: o alvo freestanding do Switch não fornece bibliotecas pré-compiladas `core`/`alloc`. O cliente 3DS não recebe essa configuração.
+
 ```bash
 rustup component add rust-src
 cargo install cargo-nx --git https://github.com/aarch64-switch-rs/cargo-nx
+cd switch
 cargo nx build -p dswitch-switch --release
 ```
 
