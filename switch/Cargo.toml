@@ -47,12 +47,14 @@ max_core_number = 3
 min_core_number = 3
 enable_system_calls = [
     "SetHeapSize",
+    "QueryMemory",
     "CreateThread",
     "StartThread",
     "ExitThread",
     "SleepThread",
     "ConnectToNamedPort",
     "SendSyncRequest",
+    "GetInfo",
     "CloseHandle",
     "CreateEvent",
     "WaitSynchronization",
