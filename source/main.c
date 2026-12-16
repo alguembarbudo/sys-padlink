@@ -423,6 +423,22 @@ int main(int argc, char *argv[])
 				next_recovery_ns = now_ns + 2000000000ULL;
 			}
 		}
+
+		/* Check the input lease even while unrelated or malformed UDP
+		 * datagrams keep poll() from timing out. */
+		if ((virtual_device_ready || work_buffer_attached) && last_input_ticks != 0)
+		{
+			now_ns = armTicksToNs(armGetSystemTick() - last_input_ticks);
+			if (now_ns >= (u64)PADLINK_IDLE_TIMEOUT_MS * 1000000ULL)
+			{
+				Result idle_rc = release_virtual_controller();
+				if (R_SUCCEEDED(idle_rc))
+					last_input_ticks = 0;
+				else
+					last_input_ticks = armGetSystemTick();
+				print_to_file(arq, "idle disconnect: rc=0x%08X\n", (unsigned int)idle_rc);
+			}
+		}
 		socket_poll.fd = socket_fd;
 		socket_poll.events = POLLIN;
 		socket_poll.revents = 0;
@@ -443,20 +459,7 @@ int main(int argc, char *argv[])
 			continue ;
 		}
 		if (poll_result == 0)
-		{
-			if ((virtual_device_ready || work_buffer_attached) && last_input_ticks != 0
-				&& armTicksToNs(armGetSystemTick() - last_input_ticks)
-					>= (u64)PADLINK_IDLE_TIMEOUT_MS * 1000000ULL)
-			{
-				Result idle_rc = release_virtual_controller();
-				if (R_SUCCEEDED(idle_rc))
-					last_input_ticks = 0;
-				else
-					last_input_ticks = armGetSystemTick();
-				print_to_file(arq, "idle disconnect: rc=0x%08X\n", (unsigned int)idle_rc);
-			}
 			continue ;
-		}
 		if (socket_poll.revents & (POLLERR | POLLHUP | POLLNVAL))
 		{
 			power_drop_socket();
