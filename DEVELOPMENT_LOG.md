@@ -27,12 +27,7 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 ## Testes
 - Revisão estática das APIs `ctru-rs`, `nx`, `libnx hiddbg` e do formato do pacote concluída.
 - Identificado e evitado o caminho `UdpSocket::bind` da crate `nx`, que não retorna um socket após o bind na versão examinada.
-- Compilação cruzada e teste em 3DS/Switch ainda não executados nesta etapa.
-
-## Próxima etapa
-1. Compilar o pacote de protocolo e o cliente 3DS.
-2. Compilar o NSP do Switch.
-3. Corrigir qualquer erro real de compilação antes de iniciar os testes de rede e do controle virtual.
+- Compilação cruzada e teste em hardware ainda não executados nesta etapa.
 
 ## Revisão estática final — 16/12/2026
 - Corrigida a ordem de inicialização: SM permanece ativo enquanto `setsys`, `hiddbg` e BSD sockets estão em uso.
@@ -40,3 +35,9 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Corrigido o alias da dependência: pacote `ctru-rs`, biblioteca/import `ctru`.
 - O script de build agora procura também os executáveis `.exe` do devkitPro no Windows.
 - Compilação cruzada e execução em hardware ainda pendentes; nenhum resultado de build foi presumido.
+
+## Correção de manifests — 16/12/2026
+- O primeiro `cargo test -p 3dswitch-protocol` revelou que nomes de pacotes Cargo não podem começar com dígito.
+- Renomeados os pacotes para `dswitch-protocol`, `dswitch-3ds` e `dswitch-switch`.
+- Atualizados os aliases de dependência, imports Rust e comandos de compilação no README.
+- O erro foi identificado na validação inicial dos manifests; ainda é necessário executar novamente os testes com Cargo.
