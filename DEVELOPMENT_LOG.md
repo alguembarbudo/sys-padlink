@@ -81,10 +81,10 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - O `libnx.a` instalado pelo devkitPro não é modificado; os demais objetos e APIs libnx permanecem disponíveis para a ponte C.
 - **A nova compilação precisa confirmar se a filtragem resolve o conflito de `_start`.**
 
-## Bibliotecas de suporte C do devkitA64 — 16/12/2026
+## Tentativa substituída: bibliotecas de suporte C do devkitA64 — 16/12/2026
 - A filtragem de `switch_crt0.o` removeu o conflito `_start`, mas revelou dependências C não resolvidas em `libnx.a`: `__errno`, `close`, `aligned_alloc`, `free`, `devoptab_list`, `AddDevice`, `FindDevice`, `RemoveDevice` e funções relacionadas.
 - Verificado o patch do newlib devkitPro: `sysbase.specs` normalmente vincula `-lc` e `-lsysbase` em um grupo com `%G` (libgcc).
-- Como o Rust usa `rust-lld` diretamente e não aplica `sysbase.specs`, `switch/build.rs` agora localiza `libc.a`, `libsysbase.a` e `libgcc.a` via `aarch64-none-elf-gcc -print-file-name` e passa os três em grupo com `libnx_nocrt0.a`.
+- Como o Rust usa `rust-lld` diretamente e não aplica `sysbase.specs`, a primeira tentativa localizou `libc.a`, `libsysbase.a` e `libgcc.a` e tentou vinculá-los em grupo com `libnx_nocrt0.a`. Essa solução foi rejeitada pelo erro de relocation descrito na seção seguinte e foi substituída pela utilização direta da API BSD.
 - Mantida a remoção isolada de `switch_crt0.o`; o `libnx.a` original instalado não é alterado e o runtime Rust continua dono de `_start`.
 - **A compilação com o grupo de bibliotecas ainda precisa ser validada localmente.**
 
