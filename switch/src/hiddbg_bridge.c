@@ -18,7 +18,12 @@ static bool g_sm_ready;
 static bool g_hiddbg_ready;
 static bool g_work_buffer_ready;
 static bool g_controller_ready;
+static int g_hiddbg_init_stage;
 static u8 g_work_buffer[0x1000] __attribute__((aligned(0x1000)));
+
+int32_t hiddbg_bridge_init_stage(void) {
+    return g_hiddbg_init_stage;
+}
 
 static int g_udp_socket = -1;
 static bool g_bsd_ready;
@@ -43,34 +48,37 @@ static u32 switch_bsd_version(void) {
 int32_t hiddbg_bridge_init(void) {
     Result rc;
     SetSysFirmwareVersion firmware;
+    bool attached = false;
 
-    // libnx service clients (setsys, hiddbg and BSD sockets) require SM
-    // to remain initialized for their entire lifetime.
+    g_hiddbg_init_stage = 1; // SM service manager
     rc = smInitialize();
     if (R_FAILED(rc)) {
         return (int32_t)rc;
     }
     g_sm_ready = true;
 
+    g_hiddbg_init_stage = 2; // system settings service
     rc = setsysInitialize();
     if (R_FAILED(rc)) {
         return (int32_t)rc;
     }
 
+    g_hiddbg_init_stage = 3; // obtain actual Horizon version for libnx ABI selection
     rc = setsysGetFirmwareVersion(&firmware);
     setsysExit();
     if (R_FAILED(rc)) {
         return (int32_t)rc;
     }
-
     hosversionSet(MAKEHOSVERSION(firmware.major, firmware.minor, firmware.micro));
 
+    g_hiddbg_init_stage = 4; // hid:dbg service
     rc = hiddbgInitialize();
     if (R_FAILED(rc)) {
         return (int32_t)rc;
     }
     g_hiddbg_ready = true;
 
+    g_hiddbg_init_stage = 5; // HDLS transfer-memory work buffer
     rc = hiddbgAttachHdlsWorkBuffer(&g_session, g_work_buffer, sizeof(g_work_buffer));
     if (R_FAILED(rc)) {
         return (int32_t)rc;
@@ -85,6 +93,7 @@ int32_t hiddbg_bridge_init(void) {
     device.colorLeftGrip = RGBA8_MAXALPHA(20, 65, 150);
     device.colorRightGrip = RGBA8_MAXALPHA(20, 65, 150);
 
+    g_hiddbg_init_stage = 6; // create the virtual Pro Controller
     rc = hiddbgAttachHdlsVirtualDevice(&g_controller, &device);
     if (R_FAILED(rc)) {
         return (int32_t)rc;
@@ -94,7 +103,24 @@ int32_t hiddbg_bridge_init(void) {
     g_state = (HiddbgHdlsState){0};
     g_state.battery_level = 4;
     g_state.flags = BIT(0);
-    return (int32_t)hiddbgSetHdlsState(g_controller, &g_state);
+
+    g_hiddbg_init_stage = 7; // publish initial powered state
+    rc = hiddbgSetHdlsState(g_controller, &g_state);
+    if (R_FAILED(rc)) {
+        return (int32_t)rc;
+    }
+
+    g_hiddbg_init_stage = 8; // ask hid:dbg to confirm the device is attached
+    rc = hiddbgIsHdlsVirtualDeviceAttached(g_session, g_controller, &attached);
+    if (R_FAILED(rc)) {
+        return (int32_t)rc;
+    }
+    if (!attached) {
+        return -1;
+    }
+
+    g_hiddbg_init_stage = 9; // verified
+    return 0;
 }
 
 int32_t hiddbg_bridge_apply(uint32_t buttons, int32_t left_x, int32_t left_y) {
