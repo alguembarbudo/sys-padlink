@@ -273,3 +273,9 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Confirmado na implementação Linkle usada pelo `cargo-nx` que o valor `fs_access_control.flags` é gravado tanto no ACID FAC quanto no ACI0 FAC. O verificador agora lê e compara ambos, exigindo somente `SdCard` (bit 21).
 - `memory_region=2` em Linkle gera os bits PoolPartition=2, identificado pelo Atmosphère como `PoolPartition_System`; ACID flags `0x9` correspondem a Production + PoolPartition_System.
 - Atualizados `README.md`, `switch/Cargo.toml` e `tools/inspect_nsp.py`. A validação do NPDM local precisa ser repetida com o novo verificador. Ainda não houve teste de boot2 nem de execução no Switch físico.
+
+
+## Endurecimento do verificador NPDM — 16/12/2026
+- Endurecido `tools/inspect_nsp.py`: confere agora `ACID.signed_size == acid_size - 0x100`, exige o ACID FAC completo (mínimo 0x2C bytes) e valida que o FAC começa após o cabeçalho ACID.
+- O verificador mantém as checagens de perfil sysmodule Atmosphère (Program ID fora da faixa de aplicações, Production, PoolPartition_System), serviços/SVCs e comparação exata das permissões ACID FAC e ACI0 FAC (`SdCard` apenas).
+- Próxima etapa local: `git pull --ff-only` e executar o verificador no PFS0 já gerado. O binário não mudou desde o último build do Switch; esta alteração é no verificador/documentação.
