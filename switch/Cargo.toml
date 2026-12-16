@@ -1,12 +1,12 @@
 [package]
-name = "3dswitch-switch"
+name = "dswitch-switch"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 build = "build.rs"
 
 [dependencies]
-3dswitch-protocol = { path = "../protocol" }
+dswitch-protocol = { path = "../protocol" }
 nx = { git = "https://github.com/aarch64-switch-rs/nx", tag = "0.6.0", features = ["fs"] }
 
 [build-dependencies]
