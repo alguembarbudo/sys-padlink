@@ -114,6 +114,7 @@ pub extern "C" fn __libnx_free(address: *mut u8) {
 
 unsafe extern "C" {
     fn hiddbg_bridge_init() -> i32;
+    fn hiddbg_bridge_init_stage() -> i32;
     fn hiddbg_bridge_apply(buttons: u32, left_x: i32, left_y: i32) -> i32;
     fn hiddbg_bridge_shutdown();
 
@@ -166,30 +167,75 @@ macro_rules! log_line {
 
 #[unsafe(no_mangle)]
 pub fn main() {
-    // The virtual controller and UDP receiver are the primary functions.
-    // Diagnostic SD logging must never prevent either one from starting.
-    let bridge_result = unsafe { hiddbg_bridge_init() };
-    if bridge_result != 0 {
-        let mut log_file = open_diagnostic_log();
-        log_line!(log_file, "Falha ao iniciar controle virtual: {:#010x}", bridge_result);
-        unsafe { hiddbg_bridge_shutdown() };
-        return;
-    }
-
-    let network_result = unsafe { switch_net_init() };
-    if network_result != 0 {
-        let mut log_file = open_diagnostic_log();
-        log_line!(log_file, "Falha ao iniciar rede UDP: {:#010x}", network_result);
-        unsafe { switch_net_shutdown() };
-        unsafe { hiddbg_bridge_shutdown() };
-        return;
-    }
-
-    // SD/FSP initialization is intentionally best-effort. If it fails, keep
-    // the virtual controller and UDP loop alive without a diagnostic file.
+    // Open diagnostics opportunistically before touching system services.
+    // A missing SD/FSP session must never block receiver startup.
     let mut log_file = open_diagnostic_log();
-    log_line!(log_file, "3DSWITCH Rust iniciado; controle virtual anexado.");
-    log_line!(log_file, "Aguardando o 3DS em UDP/{}.", PORT);
+    log_line!(log_file, "3DSWITCH boot2 iniciado; preparando hiddbg.");
+
+    // boot2 can run before all Horizon services are ready. Retry the entire
+    // hiddbg setup, cleaning any partial initialization between attempts.
+    let mut bridge_result = -1;
+    let mut bridge_attempt = 0u32;
+    while bridge_attempt < 30 {
+        bridge_attempt += 1;
+        bridge_result = unsafe { hiddbg_bridge_init() };
+        if bridge_result == 0 {
+            break;
+        }
+
+        let stage = unsafe { hiddbg_bridge_init_stage() };
+        log_line!(
+            log_file,
+            "hiddbg ainda indisponivel: tentativa={} etapa={} resultado={:#010x}.",
+            bridge_attempt,
+            stage,
+            bridge_result
+        );
+        unsafe { hiddbg_bridge_shutdown() };
+        svc::sleep_thread(1_000_000_000).unwrap();
+    }
+
+    if bridge_result != 0 {
+        let stage = unsafe { hiddbg_bridge_init_stage() };
+        log_line!(
+            log_file,
+            "Falha definitiva hiddbg: etapa={} resultado={:#010x}.",
+            stage,
+            bridge_result
+        );
+        return;
+    }
+
+    log_line!(
+        log_file,
+        "Controle virtual anexado e verificado (hiddbg etapa {}).",
+        unsafe { hiddbg_bridge_init_stage() }
+    );
+
+    // Keep the virtual controller attached while BSD/UDP becomes available.
+    // A networking failure must not undo a successfully attached controller.
+    let mut network_attempt = 0u32;
+    loop {
+        let network_result = unsafe { switch_net_init() };
+        if network_result == 0 {
+            break;
+        }
+
+        network_attempt = network_attempt.saturating_add(1);
+        if network_attempt == 1 || network_attempt % 5 == 0 {
+            log_line!(
+                log_file,
+                "Rede UDP ainda indisponivel: tentativa={} resultado={:#010x}; controle mantido.",
+                network_attempt,
+                network_result
+            );
+        }
+        unsafe { switch_net_shutdown() };
+        svc::sleep_thread(1_000_000_000).unwrap();
+    }
+
+    log_line!(log_file, "Receiver UDP iniciado na porta {}.", PORT);
+    log_line!(log_file, "Aguardando o 3DS.");
 
     let mut buffer = [0u8; 128];
     let mut idle_ticks: u32 = 0;
