@@ -13,6 +13,10 @@ import sys
 from pathlib import Path
 
 EXPECTED_PROGRAM_ID = 0x430000000000ACDC
+APPLICATION_ID_MIN = 0x0100000000010000
+APPLICATION_ID_MAX = 0x01FFFFFFFFFFFFFF
+EXPECTED_POOL_PARTITION = 2  # Atmosphere PoolPartition_System
+EXPECTED_FS_FLAGS = 0x0000000000200000  # FsAccessFlag SdCard (bit 21)
 EXPECTED_NAME = "3DSWITCH"
 EXPECTED_SERVICES = {"bsd:s", "hid:dbg", "fsp-srv", "set:sys"}
 EXPECTED_SYSCALLS = {
@@ -157,9 +161,32 @@ def parse_npdm(npdm: bytes) -> None:
     print(f"  ACID magic: {acid_magic.decode('ascii')}, signed_size=0x{acid_signed_size:X}")
     print(f"  ACID flags: 0x{acid_flags:08X}, program_id_range={acid_min:016X}..{acid_max:016X}")
     if not any(acid_signature):
-        print("  AVISO: assinatura RSA-2048 ACID vazia (cargo-nx AcidBehavior::Empty).")
+        print("  ACID signature: vazia (cargo-nx AcidBehavior::Empty).")
     else:
-        print("  Assinatura ACID: contém dados (validade criptográfica não verificada).")
+        print("  ACID signature: contém dados (validade criptográfica não verificada).")
+
+    pool_partition = (acid_flags >> 2) & 0xF
+    print(
+        f"  Perfil ACID: production={bool(acid_flags & 1)}, "
+        f"unqualified_approval={bool(acid_flags & 2)}, "
+        f"pool_partition={pool_partition}"
+    )
+
+    # ACID FAC is relative to the start of the ACID section, including signature.
+    acid_fac_offset = u32(npdm, acid_body + 0x120)
+    acid_fac_size = u32(npdm, acid_body + 0x124)
+    need(acid_fac_offset + acid_fac_size <= acid_size,
+         "ACID FAC ultrapassa o bloco ACID")
+    need(acid_fac_size >= 0x0C, "ACID FAC menor que o cabeçalho FsAccessControl")
+    acid_fac = npdm[
+        acid_offset + acid_fac_offset:acid_offset + acid_fac_offset + acid_fac_size
+    ]
+    acid_fs_version = acid_fac[0]
+    acid_fs_flags = int.from_bytes(acid_fac[4:12], "little")
+    print(
+        f"  ACID FAC: version={acid_fs_version}, "
+        f"flags=0x{acid_fs_flags:016X}"
+    )
 
     aci = npdm[aci_offset:aci_offset + aci_size]
     need(len(aci) >= 0x40, "ACI0 menor que seu cabeçalho")
@@ -175,7 +202,7 @@ def parse_npdm(npdm: bytes) -> None:
     fs_block = aci[fs_offset:fs_offset + fs_size]
     fs_version = fs_block[0]
     fs_flags = int.from_bytes(fs_block[4:12], "little")
-    print(f"  FS access: version={fs_version}, flags=0x{fs_flags:016X}")
+    print(f"  ACI0 FAC: version={fs_version}, flags=0x{fs_flags:016X}")
 
     accessed, hosted = parse_services(aci, svc_offset, svc_size)
     print(f"  Serviços acessados: {', '.join(sorted(accessed)) or '(nenhum)'}")
@@ -224,6 +251,27 @@ def parse_npdm(npdm: bytes) -> None:
          f"Program ID inesperado: 0x{program_id:016X}")
     need(acid_min == EXPECTED_PROGRAM_ID and acid_max == EXPECTED_PROGRAM_ID,
          "intervalo de Program ID ACID não corresponde ao ID configurado")
+    is_application_id = APPLICATION_ID_MIN <= program_id <= APPLICATION_ID_MAX
+    need(
+        not is_application_id,
+        "Program ID está na faixa de aplicações; o fluxo de sysmodule customizado "
+        "com assinatura ACID vazia não se aplica",
+    )
+    print(
+        "  Launch profile: custom sysmodule (Program ID fora da faixa de aplicações; "
+        "usar Atmosphère boot2.flag / StorageId::None)"
+    )
+    need(bool(acid_flags & 1), "ACID não está marcado como Production")
+    need(pool_partition == EXPECTED_POOL_PARTITION,
+         "ACID PoolPartition não é System (2)")
+    need(acid_fs_version == 1, "ACID FAC com versão diferente de 1")
+    need(fs_version == 1, "ACI0 FAC com versão diferente de 1")
+    need(acid_fs_flags == EXPECTED_FS_FLAGS,
+         f"ACID FAC deve solicitar somente SdCard: 0x{acid_fs_flags:016X}")
+    need(fs_flags == EXPECTED_FS_FLAGS,
+         f"ACI0 FAC deve solicitar somente SdCard: 0x{fs_flags:016X}")
+    need(acid_fs_flags == fs_flags,
+         "ACID FAC e ACI0 FAC divergem nas permissões de filesystem")
     missing = EXPECTED_SERVICES - accessed
     need(not missing, "serviços obrigatórios ausentes: " + ", ".join(sorted(missing)))
     missing_svcs = set(EXPECTED_SYSCALLS) - syscall_ids
@@ -267,7 +315,17 @@ def main() -> int:
         print(f"main.npdm: {len(npdm):,} bytes")
         parse_npdm(npdm)
         print("\nVALIDAÇÃO: PFS0, NSO0 e NPDM passaram nas verificações estruturais.")
-        print("NOTA: não valida assinatura Nintendo, instalação, carregamento ou execução no console.")
+        if not any(npdm[struct.unpack_from("<I", npdm, 120)[0]:
+                       struct.unpack_from("<I", npdm, 120)[0] + 0x100]):
+            print(
+                "NOTA ACID: assinatura vazia é compatível com este perfil de sysmodule "
+                "Atmosphère quando lançado por boot2 como StorageId::None; "
+                "não reutilize este NPDM para um Program ID de aplicação."
+            )
+        print(
+            "NOTA: a ferramenta não testa boot2, validação do loader, montagem de SD "
+            "ou execução no console."
+        )
         return 0
     except (OSError, UnicodeError, struct.error, InspectionError) as exc:
         print(f"\nFALHA DE VALIDAÇÃO: {exc}", file=sys.stderr)
