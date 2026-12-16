@@ -13,7 +13,7 @@ use nx::diag::log::lm::LmLogger;
 use nx::fs::{self, FileOpenOption};
 use nx::{svc, util};
 
-use 3dswitch_protocol::{
+use dswitch_protocol::{
     DISCOVERY_ACK, DISCOVERY_REQUEST, DISCOVERY_RESPONSE, HAS_BUTTONS, HAS_LEFT_ANALOG,
     InputPacket, PORT,
 };
