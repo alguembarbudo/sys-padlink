@@ -48,6 +48,7 @@ min_core_number = 3
 enable_system_calls = [
     "SetHeapSize",
     "QueryMemory",
+    "ExitProcess",
     "CreateThread",
     "StartThread",
     "ExitThread",
