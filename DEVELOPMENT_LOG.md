@@ -362,3 +362,10 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - NPDM manteve 17 SVCs autorizadas, incluindo `ExitProcess (0x07)`, `ApplicationType=system`, ID `0x430000000000ACDC` e FAC restrito a SdCard.
 - Novo artefato `target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp`: 67.156 bytes; SHA-256 `1efe7236bdb2bd4b6a9b54cb604bd744c94c0d54a2aa133d0280d6a391fb4558`.
 - **Estado:** build e validação estrutural confirmados pelo usuário; nova versão ainda não testada no Switch físico. Próximo passo é substituir `sdmc:/atmosphere/contents/430000000000ACDC/exefs.nsp` por este pacote, manter `boot2.flag` para o teste e verificar se o controle virtual aparece e se o log é criado.
+
+
+## Reboot do Switch com inicialização prioritária de controle — 16/12/2026
+- O usuário substituiu o PFS0 pela build `1efe7236bdb2bd4b6a9b54cb604bd744c94c0d54a2aa133d0280d6a391fb4558`, manteve `boot2.flag` e confirmou que o console reiniciou sem problemas.
+- Resultado: o fluxo de boot2 com a versão que inicializa hiddbg e UDP antes da tentativa de montar o SD não reproduziu o crash anterior.
+- Ainda não confirmado se o controle virtual aparece, se `3dswitch-rust.log` foi criado ou se o receiver responde ao cliente 3DS.
+- Próxima verificação: confirmar a presença do controle virtual na tela de controles do Switch; em seguida, testar o cliente 3DS e verificar o log quando disponível.
