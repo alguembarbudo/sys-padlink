@@ -2,7 +2,7 @@ use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket};
 use std::time::{Duration, Instant};
 
 use ctru::prelude::*;
-use ctru::services::hid::{Hid, KeyPad};
+use ctru::services::hid::Hid;
 use ctru::services::soc::Soc;
 
 use 3dswitch_protocol::{
@@ -58,18 +58,15 @@ fn main() {
         }
 
         if let Ok((length, source)) = socket.recv_from(&mut receive_buffer) {
-            match &receive_buffer[..length] {
-                DISCOVERY_RESPONSE => {
-                    if let SocketAddr::V4(address) = source {
-                        server = Some(SocketAddrV4::new(*address.ip(), PORT));
-                        last_ack = now;
-                        println!("Switch encontrado: {}", address.ip());
-                    }
-                }
-                DISCOVERY_ACK => {
+            let datagram = &receive_buffer[..length];
+            if datagram == DISCOVERY_RESPONSE {
+                if let SocketAddr::V4(address) = source {
+                    server = Some(SocketAddrV4::new(*address.ip(), PORT));
                     last_ack = now;
+                    println!("Switch encontrado: {}", address.ip());
                 }
-                _ => {}
+            } else if datagram == DISCOVERY_ACK {
+                last_ack = now;
             }
         }
 
