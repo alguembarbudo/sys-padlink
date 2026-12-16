@@ -6,7 +6,7 @@ use ctru::services::hid::{Hid, KeyPad};
 use ctru::services::soc::Soc;
 
 use dswitch_protocol::{
-    CLIENT_PORT, DISCOVERY_ACK, DISCOVERY_REQUEST, DISCOVERY_RESPONSE, InputPacket, KEY_SELECT,
+    DISCOVERY_ACK, DISCOVERY_REQUEST, DISCOVERY_RESPONSE, InputPacket, KEY_SELECT,
     KEY_START, PORT,
 };
 
@@ -72,14 +72,19 @@ fn main() {
         }
     };
 
-    println!("SOC inicializado. Abrindo UDP/{CLIENT_PORT}...");
-    let socket = match UdpSocket::bind(("0.0.0.0", CLIENT_PORT)) {
+    println!("SOC inicializado. Reservando uma porta UDP local livre...");
+    let socket = match UdpSocket::bind(("0.0.0.0", 0)) {
         Ok(socket) => socket,
         Err(error) => {
             show_error_and_wait(&apt, &gfx, "UDP bind", error);
             return;
         }
     };
+
+    match socket.local_addr() {
+        Ok(address) => println!("Socket UDP local ativo em {address}."),
+        Err(error) => println!("Nao foi possivel consultar a porta UDP local: {error}"),
+    }
 
     if let Err(error) = socket.set_broadcast(true) {
         show_error_and_wait(&apt, &gfx, "UDP broadcast", error);
