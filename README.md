@@ -55,7 +55,7 @@ cd switch
 cargo nx build -p dswitch-switch --release
 ```
 
-O pacote Switch está configurado como NSP/sysmodule porque a API de controle virtual `hiddbg` precisa desse contexto. O identificador de programa inicial do protótipo é `0x430000000000ACDC`; ele é distinto do identificador do Sys-PadLink original e deve permanecer exclusivo na instalação local.
+O receptor gera um PFS0 de ExeFS com `main` e `main.npdm` (o `cargo-nx` dá ao arquivo a extensão `.nsp`). Isso **não é um NSP instalável como título por um instalador comum**: é um pacote de substituição de ExeFS para o loader do Atmosphère. O ID do programa é `0x430000000000ACDC`; o arquivo PFS0 pode ser usado como `sdmc:/atmosphere/contents/430000000000ACDC/exefs.nsp`, conforme a documentação do loader do Atmosphère. Só avance para o teste de carregamento depois de conferir o NPDM com `tools/inspect_nsp.py`. O ID deve permanecer exclusivo na instalação local.
 
 
 ### Inspecionar o NSP gerado
