@@ -163,3 +163,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Artefato: `target/armv6k-nintendo-3ds/release/dswitch-3ds.3dsx`, 461 KiB.
 - SHA-256: `68f560c88aa8a0eb4929878d9a58aedf6a46cd7380d80ba26aeae13f47457842`.
 - Este resultado valida compilação/empacotamento, mas ainda não valida abertura no Azahar. Próximo checkpoint: confirmar que a tela de inicialização APT/GFX/HID permanece aberta antes de iniciar SOC/rede.
+
+
+## Correção de colisão da porta UDP local no cliente 3DS — 16/12/2026
+- No Azahar, após a inicialização do SOC, o bind fixo do cliente em UDP/6001 retornou `address already in use` (OS error 112).
+- O mock PC usa UDP/6000; as portas são diferentes e não há conflito direto mock/cliente. Como o protocolo recebe as respostas no mesmo socket que enviou a descoberta, o cliente não precisa reservar uma porta conhecida.
+- Removido `CLIENT_PORT=6001`; o cliente agora faz bind em `0.0.0.0:0`, deixando o sistema escolher uma porta local livre e registra o endereço local selecionado.
+- O receptor Switch e o mock já respondem ao endereço/porta de origem de cada datagrama, portanto permanecem compatíveis com a porta dinâmica.
+- Próximo teste: rebuild do cliente, iniciar o mock em UDP/6000 e verificar a mensagem "Socket UDP local ativo em ..." seguida dos pedidos de descoberta e pacotes.
