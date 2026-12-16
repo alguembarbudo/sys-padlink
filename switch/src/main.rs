@@ -144,16 +144,10 @@ nx::rrt0_define_module_name!("3dswitch-switch");
 const SYSTEM_MODULE_HEAP_SIZE: usize = 0x0080_0000;
 const _: () = assert!(SYSTEM_MODULE_HEAP_SIZE.is_multiple_of(0x20_0000));
 
-#[unsafe(no_mangle)]
-pub fn initialize_heap(hbl_heap: util::PointerAndSize) -> util::PointerAndSize {
-    if hbl_heap.is_valid() {
-        return hbl_heap;
-    }
-
-    let heap_address = svc::set_heap_size(SYSTEM_MODULE_HEAP_SIZE)
-        .expect("Não foi possível reservar o heap de 8 MiB do sysmodule");
-    util::PointerAndSize::new(heap_address, SYSTEM_MODULE_HEAP_SIZE)
-}
+// Use nx's complete heap initializer: SetHeapSize, QueryMemory, and (when
+// needed) SetMemoryPermission before the global allocator is enabled.
+nx::alloc_set_default_heap_size!(SYSTEM_MODULE_HEAP_SIZE);
+nx::rrt0_initialize_heap!();
 
 // nx 0.6.0's default initializer unwraps set:sys once, before main(). A
 // boot2 sysmodule can start before that service is ready, so retry here
