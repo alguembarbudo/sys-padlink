@@ -162,7 +162,7 @@ fn main() {
             match socket.send_to(&packet, address) {
                 Ok(length) => {
                     sent_packets = sent_packets.saturating_add(1);
-                    if sent_packets == 1 || sent_packets % 60 == 0 {
+                    if sent_packets == 1 || sent_packets % 12 == 0 {
                         println!(
                             "UDP enviados={sent_packets}, ultimo_datagrama={length} bytes"
                         );
