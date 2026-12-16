@@ -121,3 +121,10 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - SHA-256 informado: `738e0ddead9deda28f57296561433c29acb7fc160ba1576cd771371b92f972ec`.
 - O comando `file` reconheceu o contêiner como Nintendo Switch PFS0 com dois arquivos.
 - Esta verificação confirma presença, tamanho, hash e assinatura de contêiner; ainda não confirma instalação, inicialização ou funcionamento no console.
+
+
+## Verificador estrutural de NSP/NPDM — 16/12/2026
+- Adicionado `tools/inspect_nsp.py`, ferramenta Python somente leitura para listar e validar o contêiner PFS0, confirmar a entrada `main` como NSO0 e analisar os campos META, ACID e ACI0 de `main.npdm`.
+- A análise cobre nome, Program ID e faixa ACID, flags/stack/prioridade/core, permissões de filesystem, serviços acessados, capacidades ThreadInfo, SVCs e versão mínima de kernel.
+- O código do `cargo-nx` foi inspecionado: `handle_nsp_format` chama `Npdm::into_npdm(..., AcidBehavior::Empty)`, que grava 0x100 bytes de assinatura ACID zerados. O verificador sinaliza isso sem confundir estrutura válida com assinatura Nintendo válida.
+- A ferramenta não instala nem altera o NSP e não substitui testes de aceitação pelo firmware. Execução local pendente.
