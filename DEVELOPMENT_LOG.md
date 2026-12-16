@@ -171,3 +171,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Removido `CLIENT_PORT=6001`; o cliente agora faz bind em `0.0.0.0:0`, deixando o sistema escolher uma porta local livre e registra o endereço local selecionado.
 - O receptor Switch e o mock já respondem ao endereço/porta de origem de cada datagrama, portanto permanecem compatíveis com a porta dinâmica.
 - Próximo teste: rebuild do cliente, iniciar o mock em UDP/6000 e verificar a mensagem "Socket UDP local ativo em ..." seguida dos pedidos de descoberta e pacotes.
+
+
+## Validação local do cliente com porta UDP dinâmica — 16/12/2026
+- Após atualizar a branch até `4f65d42`, `cargo test -p dswitch-protocol` concluiu com **3 testes aprovados, 0 falhas**.
+- `cargo 3ds build -p dswitch-3ds --release` concluiu com sucesso e gerou SMDH/3DSX.
+- Artefato `target/armv6k-nintendo-3ds/release/dswitch-3ds.3dsx`: 465 KiB.
+- SHA-256: `c5a15951fa9cca6521516b3927f060276191853ad5d0f473ae504086e6e71330`.
+- A compilação confirma a integração do bind UDP dinâmico, mas ainda não confirma a execução no Azahar nem o recebimento pelo mock UDP. Próximo teste: iniciar `tools/mock_receiver.py`, abrir este 3DSX no Azahar, pressionar A e observar a descoberta/pacotes.
