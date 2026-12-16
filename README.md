@@ -29,11 +29,17 @@ git clone --branch prototype/3dswitch-rust https://github.com/alguembarbudo/sys-
 cd 3dswitch-rust
 ```
 
+## Testar o protocolo compartilhado
+
+```bash
+cargo test -p dswitch-protocol
+```
+
 ## Compilar o cliente 3DS
 
 ```bash
 cargo install cargo-3ds --git https://github.com/rust3ds/cargo-3ds
-cargo 3ds build -p 3dswitch-3ds --release
+cargo 3ds build -p dswitch-3ds --release
 ```
 
 O artefato gerado pelo `cargo-3ds` é o homebrew do 3DS.
