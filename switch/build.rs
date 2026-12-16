@@ -1,19 +1,38 @@
 use std::env;
 use std::path::PathBuf;
 
+fn find_tool(root: &PathBuf, relative: &str, fallback: &str) -> PathBuf {
+    let path = root.join(relative);
+    if path.is_file() {
+        return path;
+    }
+
+    let with_exe = PathBuf::from(format!("{}.exe", path.display()));
+    if with_exe.is_file() {
+        return with_exe;
+    }
+
+    PathBuf::from(fallback)
+}
+
 fn main() {
     let devkitpro = env::var("DEVKITPRO")
         .expect("DEVKITPRO precisa apontar para a instalação do devkitPro");
 
     let root = PathBuf::from(&devkitpro);
-    let compiler = root.join("devkitA64/bin/aarch64-none-elf-gcc");
-    let archiver = root.join("devkitA64/bin/aarch64-none-elf-ar");
+    let compiler = find_tool(
+        &root,
+        "devkitA64/bin/aarch64-none-elf-gcc",
+        "aarch64-none-elf-gcc",
+    );
+    let archiver = find_tool(
+        &root,
+        "devkitA64/bin/aarch64-none-elf-ar",
+        "aarch64-none-elf-ar",
+    );
     let libnx_include = root.join("libnx/include");
     let libnx_lib = root.join("libnx/lib");
 
-    if !compiler.is_file() {
-        panic!("Compilador do Switch não encontrado: {}", compiler.display());
-    }
     if !libnx_include.is_dir() || !libnx_lib.is_dir() {
         panic!("Headers ou bibliotecas libnx não encontrados em DEVKITPRO");
     }
