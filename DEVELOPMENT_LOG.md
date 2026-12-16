@@ -101,3 +101,8 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - A primeira compilação do módulo adaptado interrompeu no compilador C porque a remoção de `service_guard.h` também retirou declarações transitivas de `Permission`, `SmServiceName` e funções do SM.
 - Adicionado `<switch.h>` antes dos headers específicos em `bsd_freestanding.c`, reproduzindo o conjunto central de declarações públicas do libnx sem reintroduzir o ServiceGuard nem as variáveis TLS.
 - Nova compilação necessária para validar o ajuste.
+
+## Declarações TLS no header BSD — 16/12/2026
+- A compilação seguinte passou pelos tipos básicos, mas revelou que `services/bsd.h` declara `g_bsdResult` e `g_bsdErrno` como `extern __thread`.
+- O qualificador agora é neutralizado somente ao incluir esse header no arquivo adaptado `bsd_freestanding.c`, e imediatamente restaurado com `#undef`; isso alinha as declarações públicas com as definições globais usadas pelo receptor single-thread.
+- A alteração não afeta `hiddbg_bridge.c`, headers globais nem a instalação de libnx. Compilação ainda pendente.
