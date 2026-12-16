@@ -185,3 +185,10 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - O usuário confirmou execução do novo cliente no Azahar: socket UDP local dinâmico ativo em `0.0.0.0:51980`, rede pronta e mensagem `Receptor encontrado: 192.168.0.123`.
 - Isso confirma inicialização SOC/socket, envio do broadcast e recebimento da resposta de descoberta pelo cliente.
 - Ainda não há confirmação observada do recebimento dos pacotes de controle de 25 bytes pelo mock; aguarda-se a saída do terminal do mock para validar o tráfego contínuo de entrada e ACKs.
+
+
+## Primeiro pacote de controle recebido pelo mock — 16/12/2026
+- O mock PC recebeu o pedido de descoberta do Azahar em `192.168.0.123:51980` e respondeu com sucesso.
+- Em seguida recebeu um datagrama de controle válido: `Pacotes=1 tipo=0x05 botoes=0x00000001 R=(0,0) L=(0,0)`.
+- O decoder do mock confirmou magic, tamanho de 25 bytes e extraiu os campos do pacote. `tipo=0x05` indica flags de botões e analógico esquerdo; `botoes=1` corresponde ao bit A, possivelmente ainda pressionado no momento em que A iniciou a rede.
+- Isso confirma o caminho cliente 3DS/Azahar -> UDP -> mock PC e a estrutura do primeiro pacote. Ainda falta observar pacotes seguintes sob entradas variadas para validar botões e Circle Pad em movimento, bem como ACKs recorrentes.
