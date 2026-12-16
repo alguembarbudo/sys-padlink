@@ -192,3 +192,9 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Em seguida recebeu um datagrama de controle válido: `Pacotes=1 tipo=0x05 botoes=0x00000001 R=(0,0) L=(0,0)`.
 - O decoder do mock confirmou magic, tamanho de 25 bytes e extraiu os campos do pacote. `tipo=0x05` indica flags de botões e analógico esquerdo; `botoes=1` corresponde ao bit A, possivelmente ainda pressionado no momento em que A iniciou a rede.
 - Isso confirma o caminho cliente 3DS/Azahar -> UDP -> mock PC e a estrutura do primeiro pacote. Ainda falta observar pacotes seguintes sob entradas variadas para validar botões e Circle Pad em movimento, bem como ACKs recorrentes.
+
+
+## Melhoria do log do mock por mudança de entrada — 16/12/2026
+- O mock agora imprime imediatamente quando qualquer campo de entrada muda (tipo, botões ou eixos), mantendo também um resumo a cada 60 pacotes sem alteração.
+- Isso torna visíveis os testes de cada botão e movimento do Circle Pad sem depender de esperar o contador periódico.
+- Alteração publicada em `tools/mock_receiver.py`; teste local do comportamento revisado ainda pendente.
