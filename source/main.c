@@ -527,6 +527,9 @@ int main(int argc, char *argv[])
 			}
 
 			udp_input_packets_received++;
+			/* Arm the lease even if Hiddbg fails while applying this packet;
+			 * otherwise a partially attached controller could remain forever. */
+			last_input_ticks = armGetSystemTick();
 			apply_result = (int)apply_device_state_v2((int)n, state);
 			udp_last_apply_result = (Result)apply_result;
 
@@ -538,7 +541,6 @@ int main(int argc, char *argv[])
 
 			v2_last_sequence = state.sequence;
 			v2_sequence_initialized = true;
-			last_input_ticks = armGetSystemTick();
 			send_packet_v2_ack(state.sequence, PADLINK_V2_OK);
 			svcSleepThread(5 * 1000000L);
 			continue ;
@@ -615,9 +617,13 @@ int main(int argc, char *argv[])
 		// }
 
 		{
-			int apply_result = (int)apply_device_state((int)n, new_device_state);
+			int apply_result;
 			char response[128];
 
+			if (new_device_state.magic_number == MAGIC_NUMBER
+				&& new_device_state.packet_size == (u16)n)
+				last_input_ticks = armGetSystemTick();
+			apply_result = (int)apply_device_state((int)n, new_device_state);
 			udp_last_apply_result = (Result)apply_result;
 			snprintf(response, sizeof(response),
 				"PADLINK_INPUT rc=0x%08X keys=0x%08X",
@@ -626,7 +632,6 @@ int main(int argc, char *argv[])
 			send_input_ack(response);
 			if (apply_result != 0)
 				continue ;
-			last_input_ticks = armGetSystemTick();
 		}
 
 
