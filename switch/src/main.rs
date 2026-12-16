@@ -147,9 +147,19 @@ pub fn initialize_heap(hbl_heap: util::PointerAndSize) -> util::PointerAndSize {
     }
 }
 
-fn open_diagnostic_log() -> Option<nx::fs::FileAccessor> {
-    fs::initialize_fspsrv_session().ok()?;
-    fs::mount_sd_card("sdmc").ok()?;
+fn open_diagnostic_log(sd_mounted: &mut bool) -> Option<nx::fs::FileAccessor> {
+    // boot2 can start before fsp-srv is ready. Retry initialization without
+    // triggering nx's double-initialization debug assertion.
+    if !fs::is_fspsrv_session_initialized() {
+        fs::initialize_fspsrv_session().ok()?;
+    }
+
+    // Keep one mounted SD filesystem; only retry the mount if it failed.
+    if !*sd_mounted {
+        fs::mount_sd_card("sdmc").ok()?;
+        *sd_mounted = true;
+    }
+
     fs::open_file(
         "sdmc:/3dswitch-rust.log",
         FileOpenOption::Append() | FileOpenOption::Create() | FileOpenOption::Write(),
@@ -161,16 +171,18 @@ macro_rules! log_line {
     ($log_file:expr, $($arg:tt)*) => {
         if let Some(file) = $log_file.as_mut() {
             let _ = writeln!(file, $($arg)*);
+            let _ = file.flush();
         }
     };
 }
 
 #[unsafe(no_mangle)]
 pub fn main() {
-    // Open diagnostics opportunistically before touching system services.
-    // A missing SD/FSP session must never block receiver startup.
-    let mut log_file = open_diagnostic_log();
-    log_line!(log_file, "3DSWITCH boot2 iniciado; preparando hiddbg.");
+    // Do not touch fsp-srv before hiddbg: boot2 may launch this module
+    // before filesystem services are ready. The SD log is best-effort and
+    // is retried after each hiddbg attempt until it becomes available.
+    let mut sd_mounted = false;
+    let mut log_file: Option<nx::fs::FileAccessor> = None;
 
     // boot2 can run before all Horizon services are ready. Retry the entire
     // hiddbg setup, cleaning any partial initialization between attempts.
@@ -181,6 +193,13 @@ pub fn main() {
         bridge_result = unsafe { hiddbg_bridge_init() };
         if bridge_result == 0 {
             break;
+        }
+
+        if log_file.is_none() {
+            log_file = open_diagnostic_log(&mut sd_mounted);
+            if log_file.is_some() {
+                log_line!(log_file, "3DSWITCH boot2 iniciado; log SD ficou disponivel durante retry.");
+            }
         }
 
         let stage = unsafe { hiddbg_bridge_init_stage() };
@@ -196,6 +215,9 @@ pub fn main() {
     }
 
     if bridge_result != 0 {
+        if log_file.is_none() {
+            log_file = open_diagnostic_log(&mut sd_mounted);
+        }
         let stage = unsafe { hiddbg_bridge_init_stage() };
         log_line!(
             log_file,
@@ -206,6 +228,9 @@ pub fn main() {
         return;
     }
 
+    if log_file.is_none() {
+        log_file = open_diagnostic_log(&mut sd_mounted);
+    }
     log_line!(
         log_file,
         "Controle virtual anexado e verificado (hiddbg etapa {}).",
@@ -216,6 +241,17 @@ pub fn main() {
     // A networking failure must not undo a successfully attached controller.
     let mut network_attempt = 0u32;
     loop {
+        if log_file.is_none() {
+            log_file = open_diagnostic_log(&mut sd_mounted);
+            if log_file.is_some() {
+                log_line!(
+                    log_file,
+                    "Controle virtual anexado e verificado (hiddbg etapa {}).",
+                    unsafe { hiddbg_bridge_init_stage() }
+                );
+            }
+        }
+
         let network_result = unsafe { switch_net_init() };
         if network_result == 0 {
             break;
@@ -234,10 +270,14 @@ pub fn main() {
         svc::sleep_thread(1_000_000_000).unwrap();
     }
 
+    if log_file.is_none() {
+        log_file = open_diagnostic_log(&mut sd_mounted);
+    }
     log_line!(log_file, "Receiver UDP iniciado na porta {}.", PORT);
     log_line!(log_file, "Aguardando o 3DS.");
 
     let mut buffer = [0u8; 128];
+    let mut diagnostic_retry_ticks: u32 = 0;
     let mut idle_ticks: u32 = 0;
     let mut active = false;
     let mut packet_count: u32 = 0;
@@ -322,6 +362,15 @@ pub fn main() {
                 result
             );
             active = false;
+        }
+
+        diagnostic_retry_ticks = diagnostic_retry_ticks.saturating_add(1);
+        if log_file.is_none() && diagnostic_retry_ticks >= 200 {
+            log_file = open_diagnostic_log(&mut sd_mounted);
+            if log_file.is_some() {
+                log_line!(log_file, "Log SD ficou disponivel durante o loop UDP.");
+            }
+            diagnostic_retry_ticks = 0;
         }
 
         svc::sleep_thread(5_000_000).unwrap();
