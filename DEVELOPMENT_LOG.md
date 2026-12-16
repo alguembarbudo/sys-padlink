@@ -205,3 +205,10 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Enquanto conectado, o cliente agora mostra cada mudança de botões/Circle Pad, conta datagramas UDP enviados e exibe um resumo a cada 60 envios.
 - Erros de `send_to` são contabilizados e exibidos no primeiro erro e a cada 30 ocorrências; antes eram descartados silenciosamente.
 - A instrumentação não altera o formato do pacote nem a frequência de envio; a compilação e o novo teste no Azahar ainda estão pendentes.
+
+
+## Diagnóstico de continuidade e ACK UDP — 16/12/2026
+- O usuário confirmou que Azahar leu A e `send_to` retornou 25 bytes; o mock recebeu e decodificou o primeiro pacote.
+- Para evitar a lacuna anterior nos logs (resumo do cliente a cada 60 envios e mock sem resumo até 60 pacotes quando o estado permanecia constante), o cliente agora informa o progresso a cada 12 datagramas.
+- O mock agora resume a cada 12 pacotes e imprime explicitamente cada ACK enviado ao cliente.
+- Próximo teste: rebuild do 3DS, reiniciar o mock atualizado, iniciar a rede e observar a sequência 12/24/36 no cliente e no mock, além dos ACKs.
