@@ -106,3 +106,10 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - A compilação seguinte passou pelos tipos básicos, mas revelou que `services/bsd.h` declara `g_bsdResult` e `g_bsdErrno` como `extern __thread`.
 - O qualificador agora é neutralizado somente ao incluir esse header no arquivo adaptado `bsd_freestanding.c`, e imediatamente restaurado com `#undef`; isso alinha as declarações públicas com as definições globais usadas pelo receptor single-thread.
 - A alteração não afeta `hiddbg_bridge.c`, headers globais nem a instalação de libnx. Compilação ainda pendente.
+
+
+## Compilação release do receptor Switch — 16/12/2026
+- **Build local concluído com sucesso** após a correção das declarações TLS do header BSD.
+- Comando executado em `switch/`: `cargo nx build -p dswitch-switch --release`.
+- Cargo terminou o perfil release em 3,93 s; o empacotador gerou `main`, `main.npdm` e o artefato `target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp`.
+- Este resultado confirma compilação, linkedição e geração do NSP. Não representa teste de instalação, inicialização ou operação em Nintendo Switch físico; esses testes permanecem pendentes.
