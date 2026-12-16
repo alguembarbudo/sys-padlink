@@ -23,6 +23,7 @@ EXPECTED_NAME = "3DSWITCH"
 EXPECTED_SERVICES = {"bsd:s", "hid:dbg", "fsp-srv", "set:sys"}
 EXPECTED_SYSCALLS = {
     0x01: "SetHeapSize",
+    0x02: "SetMemoryPermission",
     0x06: "QueryMemory",
     0x07: "ExitProcess",
     0x08: "CreateThread",
