@@ -30,7 +30,9 @@ memory_region = 2
 program_id = "0x430000000000ACDC"
 
 [package.metadata.nx.nsp.npdm.fs_access_control]
-flags = "0xffffffffffffffff"
+# The receiver only mounts SD for its diagnostic log; no other FS rights are needed.
+# NPDM FsAccessFlag bit 21 = SdCard.
+flags = "0x0000000000200000"
 
 [package.metadata.nx.nsp.npdm.service_access_control]
 accessed_services = ["bsd:s", "hid:dbg", "fsp-srv", "set:sys"]
