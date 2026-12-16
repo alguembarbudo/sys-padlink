@@ -146,34 +146,50 @@ pub fn initialize_heap(hbl_heap: util::PointerAndSize) -> util::PointerAndSize {
     }
 }
 
-#[unsafe(no_mangle)]
-pub fn main() {
-    fs::initialize_fspsrv_session().expect("Falha ao iniciar serviço de arquivos");
-    fs::mount_sd_card("sdmc").expect("Falha ao montar SD");
-
-    let mut log_file = fs::open_file(
+fn open_diagnostic_log() -> Option<nx::fs::FileAccessor> {
+    fs::initialize_fspsrv_session().ok()?;
+    fs::mount_sd_card("sdmc").ok()?;
+    fs::open_file(
         "sdmc:/3dswitch-rust.log",
         FileOpenOption::Append() | FileOpenOption::Create() | FileOpenOption::Write(),
     )
-    .expect("Não foi possível abrir 3dswitch-rust.log");
+    .ok()
+}
 
+macro_rules! log_line {
+    ($log_file:expr, $($arg:tt)*) => {
+        if let Some(file) = $log_file.as_mut() {
+            let _ = writeln!(file, $($arg)*);
+        }
+    };
+}
+
+#[unsafe(no_mangle)]
+pub fn main() {
+    // The virtual controller and UDP receiver are the primary functions.
+    // Diagnostic SD logging must never prevent either one from starting.
     let bridge_result = unsafe { hiddbg_bridge_init() };
     if bridge_result != 0 {
-        let _ = writeln!(log_file, "Falha ao iniciar controle virtual: {:#010x}", bridge_result);
+        let mut log_file = open_diagnostic_log();
+        log_line!(log_file, "Falha ao iniciar controle virtual: {:#010x}", bridge_result);
         unsafe { hiddbg_bridge_shutdown() };
         return;
     }
-    let _ = writeln!(log_file, "3DSWITCH Rust iniciado; controle virtual anexado.");
 
     let network_result = unsafe { switch_net_init() };
     if network_result != 0 {
-        let _ = writeln!(log_file, "Falha ao iniciar rede UDP: {:#010x}", network_result);
+        let mut log_file = open_diagnostic_log();
+        log_line!(log_file, "Falha ao iniciar rede UDP: {:#010x}", network_result);
         unsafe { switch_net_shutdown() };
         unsafe { hiddbg_bridge_shutdown() };
         return;
     }
 
-    let _ = writeln!(log_file, "Aguardando o 3DS em UDP/{}.", PORT);
+    // SD/FSP initialization is intentionally best-effort. If it fails, keep
+    // the virtual controller and UDP loop alive without a diagnostic file.
+    let mut log_file = open_diagnostic_log();
+    log_line!(log_file, "3DSWITCH Rust iniciado; controle virtual anexado.");
+    log_line!(log_file, "Aguardando o 3DS em UDP/{}.", PORT);
 
     let mut buffer = [0u8; 128];
     let mut idle_ticks: u32 = 0;
@@ -205,7 +221,7 @@ pub fn main() {
                     )
                 };
                 if result != 0 {
-                    let _ = writeln!(log_file, "Falha ao responder descoberta: {:#010x}", result);
+                    log_line!(log_file, "Falha ao responder descoberta: {:#010x}", result);
                 }
             } else if let Some(packet) = InputPacket::decode(datagram) {
                 idle_ticks = 0;
@@ -223,12 +239,12 @@ pub fn main() {
 
                 let result = unsafe { hiddbg_bridge_apply(buttons, left_x, left_y) };
                 if result != 0 {
-                    let _ = writeln!(log_file, "Falha ao atualizar controle: {:#010x}", result);
+                    log_line!(log_file, "Falha ao atualizar controle: {:#010x}", result);
                 }
 
                 if !active {
                     let address = Ipv4Addr::from(source_ip.to_be_bytes());
-                    let _ = writeln!(log_file, "3DS conectado: {}:{}", address, source_port);
+                    log_line!(log_file, "3DS conectado: {}:{}", address, source_port);
                     active = true;
                 }
 
@@ -243,18 +259,18 @@ pub fn main() {
                         )
                     };
                     if result != 0 {
-                        let _ = writeln!(log_file, "Falha ao enviar ACK: {:#010x}", result);
+                        log_line!(log_file, "Falha ao enviar ACK: {:#010x}", result);
                     }
                 }
             }
         } else if received < 0 {
-            let _ = writeln!(log_file, "Erro UDP ao receber: {}", received);
+            log_line!(log_file, "Erro UDP ao receber: {}", received);
         }
 
         idle_ticks = idle_ticks.saturating_add(1);
         if active && idle_ticks >= 400 {
             let result = unsafe { hiddbg_bridge_apply(0, 0, 0) };
-            let _ = writeln!(
+            log_line!(
                 log_file,
                 "Tempo limite de entrada; controle neutralizado (resultado {:#010x}).",
                 result
