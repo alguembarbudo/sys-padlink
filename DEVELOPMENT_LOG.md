@@ -198,3 +198,10 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - O mock agora imprime imediatamente quando qualquer campo de entrada muda (tipo, botões ou eixos), mantendo também um resumo a cada 60 pacotes sem alteração.
 - Isso torna visíveis os testes de cada botão e movimento do Circle Pad sem depender de esperar o contador periódico.
 - Alteração publicada em `tools/mock_receiver.py`; teste local do comportamento revisado ainda pendente.
+
+
+## Instrumentação de envio UDP e leitura HID no cliente 3DS — 16/12/2026
+- Como o usuário observou somente o primeiro pacote após a confirmação A, foi adicionada instrumentação no cliente 3DS para distinguir leitura HID, envio e recebimento no mock.
+- Enquanto conectado, o cliente agora mostra cada mudança de botões/Circle Pad, conta datagramas UDP enviados e exibe um resumo a cada 60 envios.
+- Erros de `send_to` são contabilizados e exibidos no primeiro erro e a cada 30 ocorrências; antes eram descartados silenciosamente.
+- A instrumentação não altera o formato do pacote nem a frequência de envio; a compilação e o novo teste no Azahar ainda estão pendentes.
