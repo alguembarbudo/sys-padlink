@@ -10,7 +10,7 @@ Protótipo separado para usar o Nintendo 3DS como controle virtual do Nintendo S
 - `switch/`: receptor e lógica de controle em Rust (`nx`); a ponte C/libnx fica limitada às chamadas nativas de rede BSD e à API `hiddbg` para criar/atualizar o controle virtual.
 - `protocol/`: protocolo binário compartilhado pelos dois consoles, sem dependências externas.
 
-O cliente 3DS localiza o receptor por broadcast UDP na porta 6000. Depois envia os botões e o Circle Pad. O Switch responde ao anúncio e envia confirmações periódicas para que o 3DS detecte a perda de conexão.
+O cliente 3DS localiza o receptor por broadcast UDP na porta 6000 e usa uma porta local dinâmica. Depois envia os botões e o Circle Pad; o receptor responde para o endereço e a porta de origem observados. Confirmações periódicas permitem ao 3DS detectar perda de conexão.
 
 ## Requisitos
 
@@ -82,7 +82,7 @@ Segurar Start + Select encerra o cliente 3DS. Se os pacotes deixarem de chegar p
 
 ## Protocolo
 
-- UDP porta 6000 no Switch; porta local 6001 no 3DS.
+- UDP porta 6000 no receptor; o cliente 3DS usa uma porta local dinâmica escolhida pelo sistema. O receptor responde ao endereço/porta de origem do datagrama.
 - Assinatura `0x3276`, little-endian.
 - Pacote fixo de 25 bytes, com o layout do protótipo C anterior.
 - O analógico esquerdo usa os campos `analog_left_x/y` e o bit `HAS_LEFT_ANALOG`.
