@@ -59,3 +59,10 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - A primeira chamada `cargo nx build --path switch --release` foi rejeitada porque essa versão da ferramenta não possui a opção `--path`; o código da versão instalada define `-p/--package` para selecionar o nome do pacote.
 - Comando corrigido para `cargo nx build -p dswitch-switch --release`, executado a partir da raiz do workspace.
 - **A compilação do receptor Switch ainda não foi executada com o comando corrigido.**
+
+## Configuração de build-std do Switch — 16/12/2026
+- A primeira compilação do receptor chegou às dependências do alvo, mas falhou porque `core` e `alloc` não estavam disponíveis para `aarch64-nintendo-switch-freestanding`.
+- Confirmado que o receptor é `no_std` e usa `alloc`; o alvo freestanding do Switch exige construir essas bibliotecas a partir de `rust-src`.
+- Adicionado `switch/.cargo/config.toml` com `build-std = ["core", "alloc"]` e `build-std-features = ["compiler-builtins-mem"]`.
+- A configuração fica restrita ao diretório `switch/`, sem interferir na compilação do cliente 3DS.
+- O comando de build documentado agora deve ser executado a partir de `switch/`. **A nova compilação ainda precisa ser validada localmente.**
