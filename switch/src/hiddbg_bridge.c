@@ -10,6 +10,7 @@
 static HiddbgHdlsSessionId g_session;
 static HiddbgHdlsHandle g_controller;
 static HiddbgHdlsState g_state;
+static bool g_sm_ready;
 static bool g_hiddbg_ready;
 static bool g_work_buffer_ready;
 static bool g_controller_ready;
@@ -21,6 +22,14 @@ static bool g_socket_ready;
 int32_t hiddbg_bridge_init(void) {
     Result rc;
     SetSysFirmwareVersion firmware;
+
+    // libnx service clients (setsys, hiddbg and BSD sockets) require SM
+    // to remain initialized for their entire lifetime.
+    rc = smInitialize();
+    if (R_FAILED(rc)) {
+        return (int32_t)rc;
+    }
+    g_sm_ready = true;
 
     rc = setsysInitialize();
     if (R_FAILED(rc)) {
@@ -35,13 +44,7 @@ int32_t hiddbg_bridge_init(void) {
 
     hosversionSet(MAKEHOSVERSION(firmware.major, firmware.minor, firmware.micro));
 
-    rc = smInitialize();
-    if (R_FAILED(rc)) {
-        return (int32_t)rc;
-    }
-
     rc = hiddbgInitialize();
-    smExit();
     if (R_FAILED(rc)) {
         return (int32_t)rc;
     }
@@ -49,8 +52,6 @@ int32_t hiddbg_bridge_init(void) {
 
     rc = hiddbgAttachHdlsWorkBuffer(&g_session, g_work_buffer, sizeof(g_work_buffer));
     if (R_FAILED(rc)) {
-        hiddbgExit();
-        g_hiddbg_ready = false;
         return (int32_t)rc;
     }
     g_work_buffer_ready = true;
@@ -65,10 +66,6 @@ int32_t hiddbg_bridge_init(void) {
 
     rc = hiddbgAttachHdlsVirtualDevice(&g_controller, &device);
     if (R_FAILED(rc)) {
-        hiddbgReleaseHdlsWorkBuffer(g_session);
-        g_work_buffer_ready = false;
-        hiddbgExit();
-        g_hiddbg_ready = false;
         return (int32_t)rc;
     }
     g_controller_ready = true;
@@ -108,6 +105,11 @@ void hiddbg_bridge_shutdown(void) {
     if (g_hiddbg_ready) {
         hiddbgExit();
         g_hiddbg_ready = false;
+    }
+
+    if (g_sm_ready) {
+        smExit();
+        g_sm_ready = false;
     }
 }
 
