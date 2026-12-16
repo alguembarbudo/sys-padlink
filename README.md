@@ -78,7 +78,7 @@ Segurar Start + Select encerra o cliente 3DS. Se os pacotes deixarem de chegar p
 
 ## Estado da implementação
 
-Primeira base Rust enviada ao GitHub. A descoberta, o protocolo e o mapeamento são Rust; a ponte C chama apenas libnx para iniciar os sockets BSD e operar o serviço `hiddbg`. A compilação cruzada e os testes nos consoles ainda precisam ser executados. Não é uma reescrita do Sys-PadLink e não altera a branch `main`.
+Primeira base Rust enviada ao GitHub. A descoberta, o protocolo e o mapeamento são Rust; a ponte C usa libnx para os sockets BSD e o serviço `hiddbg`. O cliente 3DS e o receptor Switch já tiveram builds release concluídos; o receptor gerou `dswitch-switch.nsp`. Os testes de instalação e execução nos consoles ainda estão pendentes. Não é uma reescrita do Sys-PadLink e não altera a branch `main`.
 
 Na etapa de build do receptor, o script cria uma cópia privada de `libnx.a` sem `switch_crt0.o` e `bsd.o`. O runtime Rust `nx` já fornece `_start`, e o alvo freestanding não possui segmento `PT_TLS`; por isso, o módulo BSD é compilado a partir de `switch/src/bsd_freestanding.c`, uma adaptação da implementação libnx com estado de erro global. O arquivo original instalado pelo devkitPro não é modificado.
 
