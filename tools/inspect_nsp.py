@@ -159,6 +159,8 @@ def parse_npdm(npdm: bytes) -> None:
     acid_min = u64(npdm, acid_body + 0x110)
     acid_max = u64(npdm, acid_body + 0x118)
     print(f"  ACID magic: {acid_magic.decode('ascii')}, signed_size=0x{acid_signed_size:X}")
+    need(acid_signed_size == acid_size - 0x100,
+         "ACID signed_size não corresponde ao tamanho do bloco após a assinatura")
     print(f"  ACID flags: 0x{acid_flags:08X}, program_id_range={acid_min:016X}..{acid_max:016X}")
     if not any(acid_signature):
         print("  ACID signature: vazia (cargo-nx AcidBehavior::Empty).")
@@ -175,9 +177,11 @@ def parse_npdm(npdm: bytes) -> None:
     # ACID FAC is relative to the start of the ACID section, including signature.
     acid_fac_offset = u32(npdm, acid_body + 0x120)
     acid_fac_size = u32(npdm, acid_body + 0x124)
+    need(acid_fac_offset >= 0x140, "ACID FAC começa antes do fim do cabeçalho ACID")
     need(acid_fac_offset + acid_fac_size <= acid_size,
          "ACID FAC ultrapassa o bloco ACID")
-    need(acid_fac_size >= 0x0C, "ACID FAC menor que o cabeçalho FsAccessControl")
+    need(acid_fac_size >= 0x2C,
+         "ACID FAC menor que a estrutura completa AcidFsAccessControl")
     acid_fac = npdm[
         acid_offset + acid_fac_offset:acid_offset + acid_fac_offset + acid_fac_size
     ]
