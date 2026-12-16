@@ -65,8 +65,14 @@ fn main() {
     cc::Build::new()
         .compiler(compiler.clone())
         .archiver(archiver.clone())
-        .include(libnx_include)
+        .include(&libnx_include)
+        // libnx BSD headers are also included as <kernel/...> and <sf/...>.
+        .include(libnx_include.join("switch"))
         .file("src/hiddbg_bridge.c")
+        .file("src/bsd_freestanding.c")
+        // The freestanding target has no PT_TLS segment. The local BSD module
+        // uses process-global status values and is confined to the main thread.
+        .flag("-D__thread=")
         .flag("-D__SWITCH__")
         .flag("-march=armv8-a+crc+crypto")
         .flag("-mtune=cortex-a57")
@@ -76,9 +82,10 @@ fn main() {
         .warnings(true)
         .compile("3dswitch_hiddbg_bridge");
 
-    // The Rust nx runtime already defines the Switch entrypoint (_start).
-    // libnx.a also contains switch_crt0.o, which defines a second _start.
-    // Build a private copy without that one CRT object; never alter devkitPro.
+    // The Rust nx runtime already defines _start, so remove switch_crt0.o.
+    // libnx's bsd.o has STT_TLS status values but this target has no PT_TLS;
+    // bsd_freestanding.c provides the same service wrapper without TLS.
+    // Only this private copy is filtered; the devkitPro installation is untouched.
     let out_dir = PathBuf::from(
         env::var_os("OUT_DIR").expect("Cargo não definiu OUT_DIR"),
     );
@@ -87,18 +94,20 @@ fn main() {
         panic!("Arquivo libnx.a não encontrado: {}", libnx_archive.display());
     }
 
-    let filtered_archive = out_dir.join("libnx_nocrt0.a");
+    let filtered_archive = out_dir.join("libnx_rust_runtime.a");
     fs::copy(&libnx_archive, &filtered_archive)
         .expect("Não foi possível copiar libnx.a para OUT_DIR");
 
-    let remove_crt0 = Command::new(&archiver)
-        .arg("d")
-        .arg(&filtered_archive)
-        .arg("switch_crt0.o")
-        .status()
-        .expect("Não foi possível executar aarch64-none-elf-ar");
-    if !remove_crt0.success() {
-        panic!("Falha ao remover switch_crt0.o da cópia privada de libnx.a");
+    for member in ["switch_crt0.o", "bsd.o"] {
+        let removed = Command::new(&archiver)
+            .arg("d")
+            .arg(&filtered_archive)
+            .arg(member)
+            .status()
+            .expect("Não foi possível executar aarch64-none-elf-ar");
+        if !removed.success() {
+            panic!("Falha ao remover {member} da cópia privada de libnx.a");
+        }
     }
 
     let members = Command::new(&archiver)
@@ -110,8 +119,10 @@ fn main() {
         panic!("Não foi possível listar os objetos da cópia filtrada de libnx.a");
     }
     let member_list = String::from_utf8_lossy(&members.stdout);
-    if member_list.lines().any(|member| member.trim() == "switch_crt0.o") {
-        panic!("switch_crt0.o ainda está presente na cópia filtrada de libnx.a");
+    if member_list.lines().any(|member| {
+        ["switch_crt0.o", "bsd.o"].contains(&member.trim())
+    }) {
+        panic!("switch_crt0.o ou bsd.o ainda está presente na cópia privada de libnx.a");
     }
 
     // The default libnx allocator delegates to newlib malloc/free. The Rust nx
@@ -121,10 +132,11 @@ fn main() {
     println!("cargo:rustc-link-search=native={}", libnx_lib.display());
     println!("cargo:rustc-link-search=native={}", libgcc_lib.display());
     println!("cargo:rustc-link-arg=--start-group");
-    println!("cargo:rustc-link-arg=-lnx_nocrt0");
+    println!("cargo:rustc-link-arg=-lnx_rust_runtime");
     println!("cargo:rustc-link-arg=-lgcc");
     println!("cargo:rustc-link-arg=--end-group");
     println!("cargo:rerun-if-changed=src/hiddbg_bridge.c");
+    println!("cargo:rerun-if-changed=src/bsd_freestanding.c");
     println!("cargo:rerun-if-changed=src/main.rs");
     println!("cargo:rerun-if-changed={}", libnx_archive.display());
     println!("cargo:rerun-if-env-changed=DEVKITPRO");
