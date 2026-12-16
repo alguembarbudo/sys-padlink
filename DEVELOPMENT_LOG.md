@@ -369,3 +369,13 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Resultado: o fluxo de boot2 com a versão que inicializa hiddbg e UDP antes da tentativa de montar o SD não reproduziu o crash anterior.
 - Ainda não confirmado se o controle virtual aparece, se `3dswitch-rust.log` foi criado ou se o receiver responde ao cliente 3DS.
 - Próxima verificação: confirmar a presença do controle virtual na tela de controles do Switch; em seguida, testar o cliente 3DS e verificar o log quando disponível.
+
+
+## Verificação HDLS e tolerância à inicialização tardia no boot2 — 16/12/2026
+- Revisada a sequência do bridge contra libnx `hiddbg.c/hiddbg.h` e o inicializador de controle do sys-botbase. Tipo `HidDeviceType_FullKey3`, interface Bluetooth e work buffer alinhado de 0x1000 bytes correspondem ao padrão conhecido de HDLS.
+- O bridge antes retornava diretamente o resultado de `hiddbgSetHdlsState()` sem confirmar pelo comando HDLS se o dispositivo estava realmente anexado. Agora chama `hiddbgIsHdlsVirtualDeviceAttached(g_session, g_controller, &attached)` e expõe o estágio de inicialização para diagnóstico (SM, set:sys, leitura da versão, hid:dbg, work buffer, attach, set state e verificação).
+- O receiver agora tenta inicializar o hiddbg até 30 vezes, com intervalo de 1 segundo, limpando qualquer estado parcial antes da tentativa seguinte. Isso cobre serviços Horizon indisponíveis no instante em que o Atmosphère dispara o programa pelo boot2.
+- O log SD é tentado antes da inicialização dos serviços e permanece opcional; erros incluem etapa, tentativa e Result quando o filesystem está disponível.
+- Corrigido também um erro de ciclo de vida: anteriormente, qualquer falha do BSD/UDP chamava `hiddbg_bridge_shutdown()`, removendo um controle virtual que já tivesse sido anexado. Agora o controller permanece anexado enquanto a rede tenta inicializar novamente a cada segundo; uma falha de rede não apaga mais a evidência/estado do HDLS.
+- Commits: `f2e2cb7` (etapas + confirmação HDLS), `873015e` (retry de boot2 e preservação do controle durante retry de rede).
+- **Build e teste físico pendentes.** Próximo passo: `git pull --ff-only`, rebuild do Switch e inspector. No teste físico, verificar se o controle aparece mesmo antes de abrir o 3DS; depois verificar `3dswitch-rust.log` para identificar a etapa e Result se não aparecer.
