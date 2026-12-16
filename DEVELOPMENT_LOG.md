@@ -345,3 +345,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Este é o primeiro resultado positivo de boot/runtime do receiver; confirma que o crash de inicialização anterior foi eliminado com a permissão SVC faltante.
 - Ainda não está confirmado se o receiver concluiu a inicialização de `hiddbg` e BSD/UDP, nem se o controle virtual aparece e responde ao cliente 3DS.
 - Próxima verificação: ler `sdmc:/3dswitch-rust.log` e testar a conexão do 3DS. Classificar separadamente boot sem crash, controle virtual anexado e entrada 3DS recebida/aplicada.
+
+
+## Receiver independente da montagem do SD — 16/12/2026
+- O usuário confirmou que `boot2.flag` continua presente, mas não encontrou `3dswitch-rust.log` e não observou o controle virtual. No fluxo anterior, `fs::initialize_fspsrv_session()`, `mount_sd_card()` e `open_file()` eram executados com `expect()` antes de chamar `hiddbg_bridge_init()`; qualquer falha de FSP/SD encerrava o receiver antes de criar o controle e antes do primeiro log.
+- Reordenado `switch/src/main.rs`: inicializa primeiro o controle virtual (`hiddbg`) e o receiver UDP; somente depois tenta abrir o log no SD.
+- A inicialização do log agora é best-effort (`Option<FileAccessor>`): falha no FSP/SD não impede o loop UDP nem derruba o controle virtual. Os registros continuam sendo escritos quando o SD estiver disponível. Os caminhos de falha de hiddbg/rede também tentam abrir o log depois da falha para registrar o código de retorno.
+- Commit: `60df2a2`.
+- **Build e teste no console pendentes.** O próximo build precisa confirmar compilação da macro de log opcional; depois testar no Switch se o controle aparece mesmo quando o log não é criado. Se aparecer, a camada FSP/SD era o bloqueio da inicialização anterior.
