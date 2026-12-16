@@ -224,3 +224,10 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Build e teste no Azahar após essa instrumentação ainda pendentes.
 
 - Revisão da própria instrumentação encontrou que o contador `frames` do heartbeat estava declarado, mas não era incrementado. Corrigido antes do próximo teste; commit `c89ef97`.
+
+
+## Correção do contador de frames no loop correto — 16/12/2026
+- O build do usuário detectou `frames not found`: o incremento do contador tinha sido inserido por engano também no loop de espera pelo botão A, antes da declaração do contador.
+- Removido o incremento indevido do loop pré-rede; permanece uma única incrementação dentro do loop de rede, depois da declaração de `frames`.
+- Revisado o arquivo publicado: duas ocorrências de `while apt.main_loop()`, exatamente uma ocorrência de incremento, localizada no segundo loop (rede).
+- Commit corretivo: `e47c9ee`. O cliente precisa ser recompilado; nenhum resultado de build foi presumido.
