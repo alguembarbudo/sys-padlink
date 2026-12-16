@@ -104,6 +104,10 @@ fn main() {
     println!("Conecte o Switch e o 3DS na mesma rede Wi-Fi.");
     println!("Procurando o receptor na porta {PORT}...");
 
+    let mut sent_packets: u64 = 0;
+    let mut send_errors: u32 = 0;
+    let mut last_input_state: Option<(u32, i16, i16)> = None;
+
     while apt.main_loop() {
         hid.scan_input();
         let keys = hid.keys_held().bits();
@@ -143,9 +147,36 @@ fn main() {
         }
 
         if let Some(address) = server {
-            let packet =
-                InputPacket::from_3ds_input(keys, hid.circlepad_position()).encode();
-            let _ = socket.send_to(&packet, address);
+            let circle_pad = hid.circlepad_position();
+            let state = (keys, circle_pad.0, circle_pad.1);
+
+            if last_input_state != Some(state) {
+                println!(
+                    "Entrada HID: botoes=0x{:08X} CirclePad=({}, {})",
+                    keys, circle_pad.0, circle_pad.1
+                );
+                last_input_state = Some(state);
+            }
+
+            let packet = InputPacket::from_3ds_input(keys, circle_pad).encode();
+            match socket.send_to(&packet, address) {
+                Ok(length) => {
+                    sent_packets = sent_packets.saturating_add(1);
+                    if sent_packets == 1 || sent_packets % 60 == 0 {
+                        println!(
+                            "UDP enviados={sent_packets}, ultimo_datagrama={length} bytes"
+                        );
+                    }
+                }
+                Err(error) => {
+                    send_errors = send_errors.saturating_add(1);
+                    if send_errors == 1 || send_errors % 30 == 0 {
+                        println!(
+                            "ERRO UDP envio #{send_errors}: {error}"
+                        );
+                    }
+                }
+            }
         }
 
         gfx.wait_for_vblank();
