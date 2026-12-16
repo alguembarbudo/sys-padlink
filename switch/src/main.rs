@@ -14,6 +14,8 @@ use core::ptr;
 use nx::diag::abort;
 use nx::diag::log::lm::LmLogger;
 use nx::fs::{self, FileOpenOption};
+use nx::ipc::sf::Buffer;
+use nx::service::set::{FirmwareVersion, ISystemSettingsClient, SystemSettingsService};
 use nx::{svc, util};
 
 use dswitch_protocol::{
@@ -136,14 +138,52 @@ unsafe extern "C" {
 
 nx::rrt0_define_module_name!("3dswitch-switch");
 
+// Atmosphere sysmodules allocate from PoolPartition_System, not the much
+// larger application heap. Keep this within the known sysmodule budget and
+// aligned to the 2 MiB granularity required by svcSetHeapSize.
+const SYSTEM_MODULE_HEAP_SIZE: usize = 0x0080_0000;
+const _: () = assert!(SYSTEM_MODULE_HEAP_SIZE.is_multiple_of(0x20_0000));
+
 #[unsafe(no_mangle)]
 pub fn initialize_heap(hbl_heap: util::PointerAndSize) -> util::PointerAndSize {
     if hbl_heap.is_valid() {
-        hbl_heap
-    } else {
-        let heap_size: usize = 0x0200_0000;
-        let heap_address = svc::set_heap_size(heap_size).unwrap();
-        util::PointerAndSize::new(heap_address, heap_size)
+        return hbl_heap;
+    }
+
+    let heap_address = svc::set_heap_size(SYSTEM_MODULE_HEAP_SIZE)
+        .expect("Não foi possível reservar o heap de 8 MiB do sysmodule");
+    util::PointerAndSize::new(heap_address, SYSTEM_MODULE_HEAP_SIZE)
+}
+
+// nx 0.6.0's default initializer unwraps set:sys once, before main(). A
+// boot2 sysmodule can start before that service is ready, so retry here
+// instead of panicking before the receiver has a chance to initialize.
+#[unsafe(export_name = "__nx__rrt0_initialize_version")]
+pub fn initialize_version(hbl_hos_version_opt: Option<nx::hbl::Version>) {
+    if let Some(hbl_hos_version) = hbl_hos_version_opt {
+        unsafe { nx::version::set_version(hbl_hos_version.to_version()) };
+        return;
+    }
+
+    loop {
+        if let Ok(set_sys) = nx::service::new_service_object::<SystemSettingsService>() {
+            let mut firmware = FirmwareVersion::default();
+            if set_sys
+                .get_firmware_version(Buffer::from_mut_var(&mut firmware))
+                .is_ok()
+            {
+                unsafe {
+                    nx::version::set_version(nx::version::Version::new(
+                        firmware.major,
+                        firmware.minor,
+                        firmware.micro,
+                    ));
+                }
+                break;
+            }
+        }
+
+        let _ = svc::sleep_thread(1_000_000_000);
     }
 }
 
