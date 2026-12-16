@@ -87,3 +87,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Como o Rust usa `rust-lld` diretamente e não aplica `sysbase.specs`, `switch/build.rs` agora localiza `libc.a`, `libsysbase.a` e `libgcc.a` via `aarch64-none-elf-gcc -print-file-name` e passa os três em grupo com `libnx_nocrt0.a`.
 - Mantida a remoção isolada de `switch_crt0.o`; o `libnx.a` original instalado não é alterado e o runtime Rust continua dono de `_start`.
 - **A compilação com o grupo de bibliotecas ainda precisa ser validada localmente.**
+
+## Rede BSD sem camada POSIX/devoptab — 16/12/2026
+- A vinculação de `libsysbase.a` foi rejeitada pelo `rust-lld` por conter relocations `R_AARCH64_ABS64` incompatíveis com o alvo PIE e por depender do símbolo `__end__`.
+- Revisada a API C do libnx: `bsdInitialize`, `bsdSocket`, `bsdBind`, `bsdFcntl`, `bsdRecvFrom`, `bsdSendTo`, `bsdClose` e `bsdExit` chamam o serviço BSD diretamente, sem criar o dispositivo POSIX `soc:` nem depender de `devoptab_list`, `AddDevice`/ `FindDevice`/ `RemoveDevice`.
+- `switch/src/hiddbg_bridge.c` foi alterado para usar essas chamadas BSD de baixo nível. A inicialização configura a versão do protocolo com a versão de firmware já lida pelo caminho `setsys`, fornece um buffer de transfer memory estático e alinhado a página, e usa operações não bloqueantes via `bsdFcntl`.
+- `switch/build.rs` agora omite `libsysbase.a`; mantém `libnx` sem `switch_crt0.o`, `libc.a` e `libgcc.a`.
+- O arquivo original `libnx.a` no devkitPro continua sem modificações.
+- **A compilação deve ser repetida para verificar se o link deixa de puxar sysbase/devoptab e gera o NSP.**
