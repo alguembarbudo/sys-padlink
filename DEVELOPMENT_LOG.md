@@ -128,3 +128,10 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - A análise cobre nome, Program ID e faixa ACID, flags/stack/prioridade/core, permissões de filesystem, serviços acessados, capacidades ThreadInfo, SVCs e versão mínima de kernel.
 - O código do `cargo-nx` foi inspecionado: `handle_nsp_format` chama `Npdm::into_npdm(..., AcidBehavior::Empty)`, que grava 0x100 bytes de assinatura ACID zerados. O verificador sinaliza isso sem confundir estrutura válida com assinatura Nintendo válida.
 - A ferramenta não instala nem altera o NSP e não substitui testes de aceitação pelo firmware. Execução local pendente.
+
+
+## Identificação do PFS0 como substituição ExeFS — 16/12/2026
+- Inspecionado o código de `cargo-nx`: `handle_nsp_format` cria uma pasta `exefs` contendo somente `main` e `main.npdm`, e chama `Pfs0::from_directory(...)`/`write_pfs0(...)`. Portanto, o arquivo de extensão `.nsp` gerado é um PFS0 ExeFS, não um NSP de título com NCA/CNMT.
+- A documentação oficial do loader do Atmosphère descreve PFS0 como substituição completa de ExeFS em `/atmosphere/contents/<program id>/exefs.nsp`, e também documenta substituição de arquivos `main`/`main.npdm` em `/exefs/`.
+- Para o ID configurado `0x430000000000ACDC`, o caminho de substituição documentado é `sdmc:/atmosphere/contents/430000000000ACDC/exefs.nsp`. Não tratar o arquivo como título comum para DBI/Goldleaf.
+- O NPDM ainda precisa ser inspecionado localmente; a assinatura ACID gerada pelo `cargo-nx` é vazia, e a aceitação depende do loader/firmware usado. Nenhum teste em console foi presumido.
