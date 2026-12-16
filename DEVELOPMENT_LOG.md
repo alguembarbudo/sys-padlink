@@ -7,16 +7,18 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Branch remota: `prototype/3dswitch-rust`.
 - Árvore raiz própria; a branch `main` do Sys-PadLink permanece intacta.
 - `protocol/`: codificação/validação do pacote binário de 25 bytes.
-- `3ds/`: leitura HID, descoberta UDP e envio de entradas.
-- `switch/`: receptor UDP em Rust e ponte C/libnx somente para `hiddbg`.
+- `3ds/`: leitura HID, descoberta UDP e envio de entradas em Rust.
+- `switch/`: receptor, temporização, descoberta e interpretação do pacote em Rust.
+- `switch/src/hiddbg_bridge.c`: ponte curta para a API `hiddbg` e sockets BSD do libnx.
 
 ## Decisões técnicas
 - 3DS: `ctru-rs` + `cargo-3ds`.
 - Switch: `nx` + `cargo-nx`.
 - UDP broadcast na porta 6000 para descoberta.
 - Porta 6001 no cliente 3DS para receber resposta/ACK.
-- Layout de pacote compatível em tamanho e assinatura com o protótipo anterior; Circle Pad mapeado corretamente para o analógico esquerdo.
+- Layout de pacote com 25 bytes; Circle Pad mapeado para o analógico esquerdo.
 - NSP/sysmodule separado, com ID inicial `0x430000000000ACDC`.
+- Sockets BSD do Switch são iniciados por libnx na ponte C, sem depender do método `UdpSocket::bind` da crate Rust `nx`.
 
 ## Backups / integridade
 - Nenhum arquivo da branch `main` foi editado.
@@ -24,6 +26,7 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 
 ## Testes
 - Revisão estática das APIs `ctru-rs`, `nx`, `libnx hiddbg` e do formato do pacote concluída.
+- Identificado e evitado o caminho `UdpSocket::bind` da crate `nx`, que não retorna um socket após o bind na versão examinada.
 - Compilação cruzada e teste em 3DS/Switch ainda não executados nesta etapa.
 
 ## Próxima etapa
