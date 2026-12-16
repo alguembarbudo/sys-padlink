@@ -318,3 +318,13 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - SHA-256: `433de064609687cb32436318f7e6fd003fbbf02c677876367efbcdbfeaf12667`.
 - Uma sequência invisível antes do primeiro `export` foi rejeitada pelo Bash, mas o script continuou e o build/inspector concluíram com sucesso; `DEVKITPRO` estava disponível no ambiente efetivo.
 - Próximo passo: teste controlado de boot com este novo PFS0, mantendo autostart desativado até substituir o artefato antigo e reativá-lo deliberadamente. Não declarar correção de runtime até confirmação no console.
+
+
+## SVC ExitProcess identificada no crash do receiver — 16/12/2026
+- O executável intermediário ELF foi localizado sem extensão em `target/aarch64-nintendo-switch-freestanding/release/dswitch-switch`; seus endereços virtuais coincidem com os offsets relativos do módulo NSO.
+- O endereço de crash `PC - base = 0xC4B0` decodifica exatamente para `nx::svc::asm::exit_process`, instrução AArch64 `svc #0x7`. O LR relativo `0xCE90` resolve para `nx::rrt0::exit`.
+- A SVC `ExitProcess (0x07)` não estava na whitelist KAC. O runtime `nx 0.6.0` chama `rrt0::exit` quando `main()` retorna; o receiver também tem retornos explícitos quando `hiddbg_bridge_init()` ou `switch_net_init()` falham, e nesses caminhos grava o código de erro em `sdmc:/3dswitch-rust.log`.
+- Adicionada a permissão exata `ExitProcess` ao NPDM em `switch/Cargo.toml` e ao conjunto esperado em `tools/inspect_nsp.py`. Não foram ampliadas outras permissões.
+- Commits: `2fbc183` (NPDM) e `6f2aa35` (inspector).
+- **Interpretação ainda pendente:** a instrução que falhou foi identificada, mas PC/LR não distinguem sozinhos um retorno normal do `main()` de um encerramento pelo caminho de panic/abort. Após rebuild e boot, verificar `sdmc:/3dswitch-rust.log`: mensagens de falha de hiddbg/rede apontam o código original; ausência do arquivo sugere falha antes da entrada em `main()` ou antes de abrir o log.
+- Próxima etapa: reconstruir o receiver, confirmar que o inspector lista 17 SVCs incluindo `ExitProcess`, testar no Switch e trazer o conteúdo de `sdmc:/3dswitch-rust.log` (ou confirmar que o arquivo não foi criado). Nenhum build/hardware test foi executado por esta atualização remota.
