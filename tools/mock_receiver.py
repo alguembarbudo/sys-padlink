@@ -19,6 +19,7 @@ PACKET_SIZE = 25
 def main() -> None:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.settimeout(1.0)
     sock.bind((HOST, PORT))
     print(f"Mock receiver ouvindo em UDP/{PORT}. Ctrl+C para sair.", flush=True)
 
@@ -27,7 +28,11 @@ def main() -> None:
     last_state = None
     try:
         while True:
-            data, address = sock.recvfrom(256)
+            try:
+                data, address = sock.recvfrom(256)
+            except socket.timeout:
+                print(f"Sem datagramas por 1 s; total de pacotes validos={packets}.", flush=True)
+                continue
 
             if data == DISCOVERY_REQUEST:
                 if client != address:
