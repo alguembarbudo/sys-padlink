@@ -147,3 +147,11 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - A captura do Azahar mostra o cliente 3DS executando e aguardando a descoberta UDP na porta 6000; isso confirma a inicialização gráfica e do loop principal, mas ainda não confirma tráfego UDP nem conexão ao receiver.
 - Adicionado `tools/mock_receiver.py`, receptor de teste para PC que responde ao broadcast, valida o pacote binário de 25 bytes e envia ACKs. Ele permite separar problemas de rede/descoberta do cliente de problemas específicos do receiver Switch/`hiddbg`.
 - O mock não simula o controle virtual e não substitui testes no console. O teste depende de o Azahar encaminhar os datagramas UDP do ambiente emulado ao host.
+
+
+## Checkpoint de inicialização e diagnóstico 3DS — 16/12/2026
+- Adicionado `ctru::set_panic_hook(true)` no início do entrypoint para encaminhar panics ao applet nativo de erro do 3DS quando os serviços gráficos estiverem disponíveis.
+- A inicialização agora é dividida em duas fases: APT/GFX/HID primeiro; SOC e sockets somente após pressionar A.
+- Falhas de HID, SOC, bind UDP, broadcast ou timeout são exibidas na tela e mantêm o aplicativo aberto até a saída pelo HOME, em vez de encerrar via `expect()`.
+- Objetivo do próximo teste no Azahar: verificar se a tela do checkpoint fica aberta antes de A; depois pressionar A para isolar a etapa SOC/UDP.
+- Alteração publicada em `3ds/src/main.rs`; build e teste no Azahar ainda pendentes.
