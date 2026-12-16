@@ -167,3 +167,4 @@
 - O loop mantém poll finito de 100 ms para atender PSC e verificar inatividade; os formatos UDP v1/v2 e o ACK v2 permanecem inalterados.
 - NSP compilado com sucesso na worktree isolada `sys-padlink-qol-test`.
 - Validação completa no Switch confirmada: nenhum controle virtual no boot sem transmissão; anexação no primeiro pacote válido; liberação imediata por STOP TX; liberação automática após 3 segundos sem entradas; retorno após suspensão/retomada, com nova anexação somente quando chegam entradas do 3DS.
+- Revisão de robustez: a expiração da lease agora é verificada em toda iteração do loop, mesmo quando chegam datagramas UDP de diagnóstico ou inválidos; recompilação e confirmação em hardware desta última alteração pendentes.
