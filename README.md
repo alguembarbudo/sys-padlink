@@ -59,7 +59,7 @@ O receptor gera um PFS0 de ExeFS com `main` e `main.npdm` (o `cargo-nx` dá ao a
 
 ### Validar o NPDM
 
-O verificador é somente leitura: lista as entradas PFS0, confirma o executável NSO e valida META, ACID e ACI0. Também compara as permissões de filesystem do ACID (limites) e ACI0 (solicitação), verifica `PoolPartition_System` e rejeita Program IDs dentro da faixa de aplicações.
+O verificador é somente leitura: lista as entradas PFS0, confirma o executável NSO e valida META, ACID e ACI0. Também compara as permissões de filesystem do ACID (limites) e ACI0 (solicitação), verifica `PoolPartition_System`, exige a capacidade KAC `ApplicationType=system` e rejeita Program IDs dentro da faixa de aplicações.
 
 ```bash
 python tools/inspect_nsp.py target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp
