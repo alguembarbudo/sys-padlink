@@ -413,3 +413,12 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - SHA-256: `4778cbdb3c69ddb1015c8ba78b334a1858594a224bb730e6695b6fc8de7cc489`.
 - **Status:** compilação e validação estrutural confirmadas pelo usuário; teste físico desta revisão ainda pendente. O inspetor não valida execução no Switch.
 - Próxima etapa: backup do ExeFS atual, instalar esta versão no caminho Atmosphère `.../430000000000ACDC/exefs.nsp`, manter `boot2.flag` ativo para o teste e reiniciar. Verificar se o novo retry consegue criar `sdmc:/3dswitch-rust.log`; se aparecer, enviar seu conteúdo para identificar etapa e Result de hiddbg.
+
+## Correção do heap e inicialização de versão do runtime sysmodule — 16/12/2026
+- A segunda build com retry SD ainda não criou controle nem `3dswitch-rust.log`; isso sugere que a execução pode estar parando antes de entrar em `main()`, onde começam os retries HDLS e o log.
+- Inspecionado diretamente o fluxo `normal_entry()` do runtime `nx 0.6.0`: a sequência é `initialize_heap()`, inicialização do allocator, depois `initialize_version()`, e só então a chamada de `main()`.
+- A implementação local de `initialize_heap()` solicitava `0x02000000` (32 MiB) com `svc::set_heap_size(...).unwrap()`. Esse tamanho é inadequado para o `PoolPartition_System` de um sysmodule. Um exemplo público de sysmodule Rust funcional usa 8 MiB e exige múltiplos de 2 MiB: https://github.com/Angle-Brackets/kickstand/blob/fe8114eea55b0402020dbfa454dafb27a106ffe0/daemon/sysmodule/src/main.rs.
+- O inicializador padrão `initialize_version()` do próprio `nx 0.6.0` também chama `set:sys` uma única vez e usa `unwrap()` antes de executar `main()`. Em boot2, isso pode transformar uma indisponibilidade transitória do serviço em panic antes dos retries do receiver: https://github.com/aarch64-switch-rs/nx/blob/0.6.0/src/rrt0.rs.
+- Commit `047a5e0`: heap do sysmodule reduzido a 8 MiB (alinhado a 2 MiB) e override forte de `__nx__rrt0_initialize_version` adicionado para repetir a obtenção da versão Horizon até `set:sys` responder, preservando o caminho HBL quando uma versão é fornecida pelo loader.
+- O bridge C mantém sua leitura própria do firmware para configurar a versão ABI do libnx (`hosversionSet`) antes de chamar `hiddbg`.
+- **Status:** revisão estática e alteração remota concluídas; build/inspeção local e novo teste físico ainda pendentes. Não declarar a hipótese do heap como causa confirmada até o próximo resultado no console.
