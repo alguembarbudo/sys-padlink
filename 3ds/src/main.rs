@@ -2,7 +2,7 @@ use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket};
 use std::time::{Duration, Instant};
 
 use ctru::prelude::*;
-use ctru::services::hid::Hid;
+use ctru::services::hid::{Hid, KeyPad};
 use ctru::services::soc::Soc;
 
 use dswitch_protocol::{
@@ -10,30 +10,94 @@ use dswitch_protocol::{
     KEY_START, PORT,
 };
 
-fn main() {
-    let apt = Apt::new().expect("Falha ao iniciar APT");
-    let gfx = Gfx::new().expect("Falha ao iniciar gráficos");
-    let _console = Console::new(gfx.top_screen.borrow_mut());
-    let mut hid = Hid::new().expect("Falha ao iniciar HID");
-    let _soc = Soc::new().expect("Falha ao iniciar rede");
+fn wait_for_home(apt: &Apt, gfx: &Gfx) {
+    while apt.main_loop() {
+        gfx.wait_for_vblank();
+    }
+}
 
-    let socket = UdpSocket::bind(("0.0.0.0", CLIENT_PORT))
-        .expect("Não foi possível abrir a porta UDP local");
-    socket
-        .set_broadcast(true)
-        .expect("Não foi possível habilitar broadcast");
-    socket
-        .set_read_timeout(Some(Duration::from_millis(1)))
-        .expect("Não foi possível configurar timeout UDP");
+fn show_error_and_wait(apt: &Apt, gfx: &Gfx, stage: &str, error: impl std::fmt::Display) {
+    println!();
+    println!("FALHA: {stage}");
+    println!("{error}");
+    println!("Pressione HOME para sair.");
+    wait_for_home(apt, gfx);
+}
+
+fn main() {
+    // O panic hook do ctru-rs usa a tela nativa de erro do 3DS.
+    ctru::set_panic_hook(true);
+
+    let apt = Apt::new().unwrap_or_else(|error| panic!("Falha ao iniciar APT: {error}"));
+    let gfx = Gfx::new().unwrap_or_else(|error| panic!("Falha ao iniciar gráficos: {error}"));
+    let _console = Console::new(gfx.top_screen.borrow_mut());
+
+    println!("3DSWITCH Rust");
+    println!("Etapa 1/2: inicializando controles...");
+
+    let mut hid = match Hid::new() {
+        Ok(hid) => hid,
+        Err(error) => {
+            show_error_and_wait(&apt, &gfx, "HID", error);
+            return;
+        }
+    };
+
+    println!("Video e HID inicializados.");
+    println!("Pressione A para iniciar a rede.");
+    println!("(Este teste separa a inicializacao do SOC.)");
+
+    // Checkpoint: antes do botão A, nenhuma API de rede foi chamada.
+    let mut start_network = false;
+    while apt.main_loop() {
+        hid.scan_input();
+        if hid.keys_down().contains(KeyPad::A) {
+            start_network = true;
+            break;
+        }
+        gfx.wait_for_vblank();
+    }
+
+    if !start_network {
+        return;
+    }
+
+    println!();
+    println!("Etapa 2/2: inicializando rede SOC...");
+    let _soc = match Soc::new() {
+        Ok(soc) => soc,
+        Err(error) => {
+            show_error_and_wait(&apt, &gfx, "SOC", error);
+            return;
+        }
+    };
+
+    println!("SOC inicializado. Abrindo UDP/{CLIENT_PORT}...");
+    let socket = match UdpSocket::bind(("0.0.0.0", CLIENT_PORT)) {
+        Ok(socket) => socket,
+        Err(error) => {
+            show_error_and_wait(&apt, &gfx, "UDP bind", error);
+            return;
+        }
+    };
+
+    if let Err(error) = socket.set_broadcast(true) {
+        show_error_and_wait(&apt, &gfx, "UDP broadcast", error);
+        return;
+    }
+    if let Err(error) = socket.set_read_timeout(Some(Duration::from_millis(1))) {
+        show_error_and_wait(&apt, &gfx, "UDP timeout", error);
+        return;
+    }
 
     let mut server: Option<SocketAddrV4> = None;
     let mut last_ack = Instant::now();
     let mut next_discovery = Instant::now();
     let mut receive_buffer = [0u8; 64];
 
-    println!("3DSWITCH Rust");
+    println!("Rede pronta.");
     println!("Conecte o Switch e o 3DS na mesma rede Wi-Fi.");
-    println!("Procurando o receptor na porta {}...", PORT);
+    println!("Procurando o receptor na porta {PORT}...");
 
     while apt.main_loop() {
         hid.scan_input();
@@ -50,10 +114,7 @@ fn main() {
         }
 
         if server.is_none() && now >= next_discovery {
-            let _ = socket.send_to(
-                DISCOVERY_REQUEST,
-                (Ipv4Addr::BROADCAST, PORT),
-            );
+            let _ = socket.send_to(DISCOVERY_REQUEST, (Ipv4Addr::BROADCAST, PORT));
             next_discovery = now + Duration::from_millis(700);
         }
 
@@ -63,7 +124,7 @@ fn main() {
                 if let SocketAddr::V4(address) = source {
                     server = Some(SocketAddrV4::new(*address.ip(), PORT));
                     last_ack = now;
-                    println!("Switch encontrado: {}", address.ip());
+                    println!("Receptor encontrado: {}", address.ip());
                 }
             } else if datagram == DISCOVERY_ACK {
                 last_ack = now;
@@ -73,15 +134,12 @@ fn main() {
         if server.is_some() && last_ack.elapsed() > Duration::from_secs(3) {
             server = None;
             next_discovery = Instant::now();
-            println!("Conexão perdida. Procurando o Switch novamente...");
+            println!("Conexao perdida. Procurando novamente...");
         }
 
         if let Some(address) = server {
-            let packet = InputPacket::from_3ds_input(
-                keys,
-                hid.circlepad_position(),
-            )
-            .encode();
+            let packet =
+                InputPacket::from_3ds_input(keys, hid.circlepad_position()).encode();
             let _ = socket.send_to(&packet, address);
         }
 
