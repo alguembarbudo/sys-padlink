@@ -142,3 +142,8 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - O receptor só usa `fsp-srv` para montar o SD e gravar `sdmc:/3dswitch-rust.log`; não usa acesso a saves, BIS, GameCard, atualizações ou dados de outros títulos.
 - Reduzido `fs_access_control.flags` para `0x0000000000200000`, somente bit 21 (`SdCard`), conforme a tabela pública de `FsAccessFlag` do NPDM.
 - Próxima verificação: rebuild e reexecutar `tools/inspect_nsp.py`; confirmar que o NPDM final solicita apenas o bit SDCard antes de qualquer teste de carregamento.
+
+## Diagnóstico de rede 3DS/Azahar — 16/12/2026
+- A captura do Azahar mostra o cliente 3DS executando e aguardando a descoberta UDP na porta 6000; isso confirma a inicialização gráfica e do loop principal, mas ainda não confirma tráfego UDP nem conexão ao receiver.
+- Adicionado `tools/mock_receiver.py`, receptor de teste para PC que responde ao broadcast, valida o pacote binário de 25 bytes e envia ACKs. Ele permite separar problemas de rede/descoberta do cliente de problemas específicos do receiver Switch/`hiddbg`.
+- O mock não simula o controle virtual e não substitui testes no console. O teste depende de o Azahar encaminhar os datagramas UDP do ambiente emulado ao host.
