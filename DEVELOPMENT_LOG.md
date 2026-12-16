@@ -135,3 +135,10 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - A documentação oficial do loader do Atmosphère descreve PFS0 como substituição completa de ExeFS em `/atmosphere/contents/<program id>/exefs.nsp`, e também documenta substituição de arquivos `main`/`main.npdm` em `/exefs/`.
 - Para o ID configurado `0x430000000000ACDC`, o caminho de substituição documentado é `sdmc:/atmosphere/contents/430000000000ACDC/exefs.nsp`. Não tratar o arquivo como título comum para DBI/Goldleaf.
 - O NPDM ainda precisa ser inspecionado localmente; a assinatura ACID gerada pelo `cargo-nx` é vazia, e a aceitação depende do loader/firmware usado. Nenhum teste em console foi presumido.
+
+
+## Restrição das permissões de filesystem do NPDM — 16/12/2026
+- A inspeção do NPDM mostrou `FsAccessFlag=0xFFFFFFFFFFFFFFFF`, uma solicitação excessiva de permissões.
+- O receptor só usa `fsp-srv` para montar o SD e gravar `sdmc:/3dswitch-rust.log`; não usa acesso a saves, BIS, GameCard, atualizações ou dados de outros títulos.
+- Reduzido `fs_access_control.flags` para `0x0000000000200000`, somente bit 21 (`SdCard`), conforme a tabela pública de `FsAccessFlag` do NPDM.
+- Próxima verificação: rebuild e reexecutar `tools/inspect_nsp.py`; confirmar que o NPDM final solicita apenas o bit SDCard antes de qualquer teste de carregamento.
