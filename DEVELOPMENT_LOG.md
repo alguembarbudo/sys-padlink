@@ -287,3 +287,9 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Atualizado `tools/inspect_nsp.py` para identificar cada KAC pelo ID codificado (trailing-zero count de `~word`), separar SyscallMask, ApplicationType e KernelVersion, e exigir exatamente um `ApplicationType=system`.
 - Verificação isolada da decodificação com as palavras KAC conhecidas: ThreadInfo=3, quatro máscaras syscall=4, ApplicationType=13, KernelVersion=14.
 - A geração do NPDM será validada no próximo build do Switch; nenhuma execução no console foi presumida.
+
+
+## Comparação integral ACID/ACI0 no verificador — 16/12/2026
+- O verificador agora lê SAC e KAC do ACID em adição ao FAC e compara os serviços e os bytes de KAC com os limites correspondentes do ACI0.
+- Isso replica as relações importantes para a validação de capacidades: serviços solicitados devem estar autorizados e os KAC de ACI0 precisam corresponder ao perfil permitido em ACID.
+- A comparação estática foi adicionada em `tools/inspect_nsp.py`; ainda precisa ser executada no ambiente local contra o artefato PFS0 recém-gerado após adicionar `program_type = "system"`.
