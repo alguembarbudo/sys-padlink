@@ -73,3 +73,10 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Ajustado `switch/build.rs` para passar `-lnx` como argumento de link do binário final (`cargo:rustc-link-arg`), depois dos objetos/bibliotecas Rust, em vez de `cargo:rustc-link-lib` antecipado.
 - Objetivo: quando o linker processar `libnx.a`, o símbolo `_start` Rust já estará definido, evitando extrair o objeto CRT0 duplicado e preservando as demais funções libnx usadas pela ponte C.
 - **A compilação com a nova ordem ainda precisa ser validada localmente.**
+
+## Segunda correção do CRT0 duplicado — 16/12/2026
+- O link ainda encontrou `_start` duplicado após mover `-lnx` para o fim da linha. O mapa de link mostrou que o linker continua extraindo `switch_crt0.o` de `libnx.a` por causa do símbolo de entrada do alvo.
+- A solução anterior de reordenar `-lnx` foi insuficiente e fica substituída.
+- `switch/build.rs` agora copia `libnx.a` para o `OUT_DIR` do pacote, remove somente o membro `switch_crt0.o` com `aarch64-none-elf-ar d`, verifica que o membro foi removido e vincula a cópia como `libnx_nocrt0.a`.
+- O `libnx.a` instalado pelo devkitPro não é modificado; os demais objetos e APIs libnx permanecem disponíveis para a ponte C.
+- **A nova compilação precisa confirmar se a filtragem resolve o conflito de `_start`.**
