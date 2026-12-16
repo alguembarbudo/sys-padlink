@@ -353,3 +353,12 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - A inicialização do log agora é best-effort (`Option<FileAccessor>`): falha no FSP/SD não impede o loop UDP nem derruba o controle virtual. Os registros continuam sendo escritos quando o SD estiver disponível. Os caminhos de falha de hiddbg/rede também tentam abrir o log depois da falha para registrar o código de retorno.
 - Commit: `60df2a2`.
 - **Build e teste no console pendentes.** O próximo build precisa confirmar compilação da macro de log opcional; depois testar no Switch se o controle aparece mesmo quando o log não é criado. Se aparecer, a camada FSP/SD era o bloqueio da inicialização anterior.
+
+
+## Build do receiver com inicialização prioritária de controle e rede — 16/12/2026
+- O usuário atualizou o checkout até `75d90d9` no MSYS2 com `git pull --ff-only`.
+- `cargo nx build -p dswitch-switch --release` concluiu com sucesso em 2,05 s, recompilando `dswitch-switch`.
+- `tools/inspect_nsp.py` passou integralmente: PFS0, NSO0, META, ACID, ACI0, serviços, FSAC e KAC.
+- NPDM manteve 17 SVCs autorizadas, incluindo `ExitProcess (0x07)`, `ApplicationType=system`, ID `0x430000000000ACDC` e FAC restrito a SdCard.
+- Novo artefato `target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp`: 67.156 bytes; SHA-256 `1efe7236bdb2bd4b6a9b54cb604bd744c94c0d54a2aa133d0280d6a391fb4558`.
+- **Estado:** build e validação estrutural confirmados pelo usuário; nova versão ainda não testada no Switch físico. Próximo passo é substituir `sdmc:/atmosphere/contents/430000000000ACDC/exefs.nsp` por este pacote, manter `boot2.flag` para o teste e verificar se o controle virtual aparece e se o log é criado.
