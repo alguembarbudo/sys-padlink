@@ -94,3 +94,15 @@ Primeira base Rust enviada ao GitHub. A descoberta, o protocolo e o mapeamento s
 Na etapa de build do receptor, o script cria uma cópia privada de `libnx.a` sem `switch_crt0.o` e `bsd.o`. O runtime Rust `nx` já fornece `_start`, e o alvo freestanding não possui segmento `PT_TLS`; por isso, o módulo BSD é compilado a partir de `switch/src/bsd_freestanding.c`, uma adaptação da implementação libnx com estado de erro global. O arquivo original instalado pelo devkitPro não é modificado.
 
 A adaptação BSD é deliberadamente de thread única: a inicialização, as chamadas de socket e a finalização permanecem na thread principal do receptor. A ponte consulta o último erro por uma função auxiliar, sem gerar referências TLS. O runtime Rust fornece os hooks fortes `__libnx_alloc`, `__libnx_aligned_alloc` e `__libnx_free`, usando seu heap já inicializado; por isso o receptor não vincula `libsysbase.a` nem `libc.a`. Apenas `libgcc.a` permanece no grupo auxiliar de link.
+
+## Testar a rede do cliente sem o Switch
+
+Para isolar a descoberta UDP do cliente 3DS/Azahar, existe um receptor de teste para PC. Ele responde ao broadcast de descoberta, valida os pacotes de 25 bytes e envia ACKs. Ele **não** emula o controle virtual nem substitui o teste no Switch.
+
+Em outro terminal no PC, execute na raiz do repositório:
+
+```bash
+python tools/mock_receiver.py
+```
+
+Mantenha o programa ativo e abra o cliente `.3dsx` no Azahar. Se a comunicação UDP do emulador alcançar a rede do host, o cliente deverá exibir o receptor encontrado e o terminal mostrará os pacotes de entrada. Se o Windows Firewall perguntar, permita a comunicação UDP na rede privada. Encerre o mock com Ctrl+C.
