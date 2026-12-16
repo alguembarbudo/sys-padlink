@@ -9,6 +9,8 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 
+extern int switch_bsd_last_errno(void);
+
 static HiddbgHdlsSessionId g_session;
 static HiddbgHdlsHandle g_controller;
 static HiddbgHdlsState g_state;
@@ -146,7 +148,7 @@ int32_t switch_net_init(void) {
 
     g_udp_socket = bsdSocket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (g_udp_socket < 0) {
-        int error = g_bsdErrno;
+        int error = switch_bsd_last_errno();
         bsdExit();
         g_bsd_ready = false;
         return error > 0 ? -error : -1;
@@ -154,7 +156,7 @@ int32_t switch_net_init(void) {
 
     int flags = bsdFcntl(g_udp_socket, F_GETFL, 0);
     if (flags < 0 || bsdFcntl(g_udp_socket, F_SETFL, flags | O_NONBLOCK) < 0) {
-        int error = g_bsdErrno;
+        int error = switch_bsd_last_errno();
         bsdClose(g_udp_socket);
         g_udp_socket = -1;
         bsdExit();
@@ -168,7 +170,7 @@ int32_t switch_net_init(void) {
     local.sin_addr.s_addr = htonl(INADDR_ANY);
 
     if (bsdBind(g_udp_socket, (const struct sockaddr *)&local, sizeof(local)) < 0) {
-        int error = g_bsdErrno;
+        int error = switch_bsd_last_errno();
         bsdClose(g_udp_socket);
         g_udp_socket = -1;
         bsdExit();
@@ -201,7 +203,7 @@ int32_t switch_net_recv(
     );
 
     if (received < 0) {
-        int error = g_bsdErrno;
+        int error = switch_bsd_last_errno();
         if (error == EAGAIN || error == EWOULDBLOCK) {
             return 0;
         }
@@ -238,7 +240,7 @@ int32_t switch_net_send(
     );
 
     if (sent < 0) {
-        int error = g_bsdErrno;
+        int error = switch_bsd_last_errno();
         return error > 0 ? -error : -1;
     }
     return (size_t)sent == length ? 0 : -EIO;
