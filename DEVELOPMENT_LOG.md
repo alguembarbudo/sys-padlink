@@ -263,3 +263,13 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Os estados de botões também foram observados durante o teste, incluindo `0x00004000`.
 - **Pendência de calibração:** os valores de eixo chegaram a aproximadamente `±39422`, acima do limite normalizado esperado `±32767` definido por `map_axis` em `protocol/src/lib.rs`. Como esse resultado não deveria sair da implementação atual com clamp em ±156, verificar se o 3DSX executado corresponde ao source/build mais recente e adicionar validação do intervalo antes de declarar a escala do Circle Pad finalizada.
 - Status: caminho Azahar/3DS -> mock PC, fluxo contínuo, botões e resposta do analógico comprovados. O receiver/hiddbg do Switch ainda não foi testado no console.
+
+
+## Revisão da assinatura ACID e fluxo de boot2 Atmosphère — 16/12/2026
+- Revisada a implementação atual do Atmosphère: o loader verifica a assinatura ACID do conteúdo-base somente quando `StorageId != None` ou o Program ID está na faixa de aplicações. `ValidateMeta` só tenta validação de dados de conteúdo quando `check_verification_data` foi ativado por essa etapa.
+- A faixa de aplicações declarada por Atmosphère é `0x0100000000010000..0x01FFFFFFFFFFFFFF`; o ID deste protótipo `0x430000000000ACDC` está fora dela.
+- O boot2 do Atmosphère percorre programas sinalizados e os inicia com `ProgramLocation::Make(program_id, StorageId::None)`. A documentação atual coloca a flag vazia em `/atmosphere/contents/<program_id>/flags/boot2.flag`.
+- **Correção de conclusão anterior:** a assinatura ACID zerada de `cargo-nx AcidBehavior::Empty` não é, por si só, bloqueio para este fluxo específico de sysmodule personalizado (ID não-aplicação + boot2/StorageId::None). Não deve ser confundida com a assinatura de um título de aplicação.
+- Confirmado na implementação Linkle usada pelo `cargo-nx` que o valor `fs_access_control.flags` é gravado tanto no ACID FAC quanto no ACI0 FAC. O verificador agora lê e compara ambos, exigindo somente `SdCard` (bit 21).
+- `memory_region=2` em Linkle gera os bits PoolPartition=2, identificado pelo Atmosphère como `PoolPartition_System`; ACID flags `0x9` correspondem a Production + PoolPartition_System.
+- Atualizados `README.md`, `switch/Cargo.toml` e `tools/inspect_nsp.py`. A validação do NPDM local precisa ser repetida com o novo verificador. Ainda não houve teste de boot2 nem de execução no Switch físico.
