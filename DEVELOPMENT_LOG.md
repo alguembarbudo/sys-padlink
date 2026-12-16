@@ -212,3 +212,5 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Para evitar a lacuna anterior nos logs (resumo do cliente a cada 60 envios e mock sem resumo até 60 pacotes quando o estado permanecia constante), o cliente agora informa o progresso a cada 12 datagramas.
 - O mock agora resume a cada 12 pacotes e imprime explicitamente cada ACK enviado ao cliente.
 - Próximo teste: rebuild do 3DS, reiniciar o mock atualizado, iniciar a rede e observar a sequência 12/24/36 no cliente e no mock, além dos ACKs.
+
+- Instrumentação adicional: o cliente 3DS também exibe o contador de ACKs UDP recebidos, permitindo verificar o caminho de retorno do mock ao Azahar.
