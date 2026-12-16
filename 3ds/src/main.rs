@@ -5,7 +5,7 @@ use ctru::prelude::*;
 use ctru::services::hid::Hid;
 use ctru::services::soc::Soc;
 
-use 3dswitch_protocol::{
+use dswitch_protocol::{
     CLIENT_PORT, DISCOVERY_ACK, DISCOVERY_REQUEST, DISCOVERY_RESPONSE, InputPacket, KEY_SELECT,
     KEY_START, PORT,
 };
