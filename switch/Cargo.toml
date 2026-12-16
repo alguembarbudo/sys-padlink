@@ -61,4 +61,6 @@ enable_system_calls = [
     "UnmapTransferMemory",
     "GetSystemTick"
 ]
+# Atmosphere treats the ApplicationType KAC capability value 0 as a system module.
+program_type = "system"
 kernel_version = "6.0"
