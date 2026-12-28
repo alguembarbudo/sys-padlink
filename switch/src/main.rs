@@ -115,6 +115,7 @@ pub extern "C" fn __libnx_free(address: *mut u8) {
 }
 
 unsafe extern "C" {
+    fn switch_services_init() -> i32;
     fn hiddbg_bridge_init() -> i32;
     fn hiddbg_bridge_init_stage() -> i32;
     fn hiddbg_bridge_apply(buttons: u32, left_x: i32, left_y: i32) -> i32;
@@ -217,7 +218,31 @@ pub fn main() {
     // The virtual controller is attached only after the first valid input packet.
     let mut sd_mounted = false;
     let mut log_file: Option<nx::fs::FileAccessor> = None;
+    let mut service_attempt = 0u32;
     let mut network_attempt = 0u32;
+
+    // libnx's BSD service lookup uses the process-wide SM session. Initialize
+    // it before opening bsd:s, then keep it alive while Hiddbg is retried.
+    loop {
+        let service_result = unsafe { switch_services_init() };
+        if service_result == 0 {
+            break;
+        }
+
+        service_attempt = service_attempt.saturating_add(1);
+        if log_file.is_none() {
+            log_file = open_diagnostic_log(&mut sd_mounted);
+        }
+        if service_attempt == 1 || service_attempt % 5 == 0 {
+            log_line!(
+                log_file,
+                "Service Manager ainda indisponível: tentativa={} resultado={:#010x}.",
+                service_attempt,
+                service_result
+            );
+        }
+        svc::sleep_thread(1_000_000_000).unwrap();
+    }
 
     loop {
         let network_result = unsafe { switch_net_init() };
