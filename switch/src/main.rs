@@ -115,9 +115,11 @@ pub extern "C" fn __libnx_free(address: *mut u8) {
 }
 
 unsafe extern "C" {
+    fn switch_services_init() -> i32;
     fn hiddbg_bridge_init() -> i32;
     fn hiddbg_bridge_init_stage() -> i32;
     fn hiddbg_bridge_apply(buttons: u32, left_x: i32, left_y: i32) -> i32;
+    fn hiddbg_bridge_release() -> i32;
     fn hiddbg_bridge_shutdown();
 
     fn switch_net_init() -> i32;
@@ -212,90 +214,50 @@ macro_rules! log_line {
 
 #[unsafe(no_mangle)]
 pub fn main() {
-    // Do not touch fsp-srv before hiddbg: boot2 may launch this module
-    // before filesystem services are ready. The SD log is best-effort and
-    // is retried after each hiddbg attempt until it becomes available.
+    // Keep UDP discovery available even if hid:dbg is not ready yet.
+    // The virtual controller is attached only after the first valid input packet.
     let mut sd_mounted = false;
     let mut log_file: Option<nx::fs::FileAccessor> = None;
+    let mut service_attempt = 0u32;
+    let mut network_attempt = 0u32;
 
-    // boot2 can run before all Horizon services are ready. Retry the entire
-    // hiddbg setup, cleaning any partial initialization between attempts.
-    let mut bridge_result = -1;
-    let mut bridge_attempt = 0u32;
-    while bridge_attempt < 30 {
-        bridge_attempt += 1;
-        bridge_result = unsafe { hiddbg_bridge_init() };
-        if bridge_result == 0 {
+    // libnx's BSD service lookup uses the process-wide SM session. Initialize
+    // it before opening bsd:s, then keep it alive while Hiddbg is retried.
+    loop {
+        let service_result = unsafe { switch_services_init() };
+        if service_result == 0 {
             break;
         }
 
+        service_attempt = service_attempt.saturating_add(1);
         if log_file.is_none() {
             log_file = open_diagnostic_log(&mut sd_mounted);
-            if log_file.is_some() {
-                log_line!(log_file, "3DSWITCH boot2 iniciado; log SD ficou disponivel durante retry.");
-            }
         }
-
-        let stage = unsafe { hiddbg_bridge_init_stage() };
-        log_line!(
-            log_file,
-            "hiddbg ainda indisponivel: tentativa={} etapa={} resultado={:#010x}.",
-            bridge_attempt,
-            stage,
-            bridge_result
-        );
-        unsafe { hiddbg_bridge_shutdown() };
+        if service_attempt == 1 || service_attempt % 5 == 0 {
+            log_line!(
+                log_file,
+                "Service Manager ainda indisponível: tentativa={} resultado={:#010x}.",
+                service_attempt,
+                service_result
+            );
+        }
         svc::sleep_thread(1_000_000_000).unwrap();
     }
 
-    if bridge_result != 0 {
-        if log_file.is_none() {
-            log_file = open_diagnostic_log(&mut sd_mounted);
-        }
-        let stage = unsafe { hiddbg_bridge_init_stage() };
-        log_line!(
-            log_file,
-            "Falha definitiva hiddbg: etapa={} resultado={:#010x}.",
-            stage,
-            bridge_result
-        );
-        return;
-    }
-
-    if log_file.is_none() {
-        log_file = open_diagnostic_log(&mut sd_mounted);
-    }
-    log_line!(
-        log_file,
-        "Controle virtual anexado e verificado (hiddbg etapa {}).",
-        unsafe { hiddbg_bridge_init_stage() }
-    );
-
-    // Keep the virtual controller attached while BSD/UDP becomes available.
-    // A networking failure must not undo a successfully attached controller.
-    let mut network_attempt = 0u32;
     loop {
-        if log_file.is_none() {
-            log_file = open_diagnostic_log(&mut sd_mounted);
-            if log_file.is_some() {
-                log_line!(
-                    log_file,
-                    "Controle virtual anexado e verificado (hiddbg etapa {}).",
-                    unsafe { hiddbg_bridge_init_stage() }
-                );
-            }
-        }
-
         let network_result = unsafe { switch_net_init() };
         if network_result == 0 {
             break;
         }
 
         network_attempt = network_attempt.saturating_add(1);
+        if log_file.is_none() {
+            log_file = open_diagnostic_log(&mut sd_mounted);
+        }
         if network_attempt == 1 || network_attempt % 5 == 0 {
             log_line!(
                 log_file,
-                "Rede UDP ainda indisponivel: tentativa={} resultado={:#010x}; controle mantido.",
+                "Rede UDP ainda indisponivel: tentativa={} resultado={:#010x}.",
                 network_attempt,
                 network_result
             );
@@ -308,15 +270,52 @@ pub fn main() {
         log_file = open_diagnostic_log(&mut sd_mounted);
     }
     log_line!(log_file, "Receiver UDP iniciado na porta {}.", PORT);
-    log_line!(log_file, "Aguardando o 3DS.");
+    log_line!(log_file, "Aguardando o 3DS; Hiddbg será inicializado em paralelo.");
 
     let mut buffer = [0u8; 128];
     let mut diagnostic_retry_ticks: u32 = 0;
-    let mut idle_ticks: u32 = 0;
-    let mut active = false;
+    let mut hiddbg_retry_ticks: u32 = 200; // Attempt immediately, then retry every ~1 second.
+    let mut hiddbg_ready = false;
+    let mut hiddbg_attempts = 0u32;
+    let mut waiting_for_hiddbg_logged = false;
+    let mut apply_errors = 0u32;
+    let mut idle_ticks = 0u32;
+    let mut controller_active = false;
     let mut packet_count: u32 = 0;
+    let mut receive_errors = 0u32;
+    let mut invalid_packets = 0u32;
 
     loop {
+        // Keep the receiver alive while Horizon services become available.
+        // A failed Hiddbg attempt never takes the UDP listener down.
+        if !hiddbg_ready && hiddbg_retry_ticks >= 200 {
+            hiddbg_retry_ticks = 0;
+            hiddbg_attempts = hiddbg_attempts.saturating_add(1);
+
+            let result = unsafe { hiddbg_bridge_init() };
+            if result == 0 {
+                hiddbg_ready = true;
+                waiting_for_hiddbg_logged = false;
+                log_line!(
+                    log_file,
+                    "Hiddbg inicializado após {} tentativa(s); controlador será anexado sob demanda.",
+                    hiddbg_attempts
+                );
+            } else {
+                let stage = unsafe { hiddbg_bridge_init_stage() };
+                unsafe { hiddbg_bridge_shutdown() };
+                if hiddbg_attempts == 1 || hiddbg_attempts % 5 == 0 {
+                    log_line!(
+                        log_file,
+                        "Hiddbg ainda indisponível: tentativa={} etapa={} resultado={:#010x}; UDP mantido.",
+                        hiddbg_attempts,
+                        stage,
+                        result
+                    );
+                }
+            }
+        }
+
         let mut source_ip = 0u32;
         let mut source_port = 0u16;
         let received = unsafe {
@@ -346,26 +345,70 @@ pub fn main() {
             } else if let Some(packet) = InputPacket::decode(datagram) {
                 idle_ticks = 0;
 
-                let buttons = if packet.packet_type & HAS_BUTTONS != 0 {
-                    packet.buttons
-                } else {
-                    0
-                };
-                let (left_x, left_y) = if packet.packet_type & HAS_LEFT_ANALOG != 0 {
-                    (packet.left_x, packet.left_y)
-                } else {
-                    (0, 0)
-                };
+                if hiddbg_ready {
+                    let buttons = if packet.packet_type & HAS_BUTTONS != 0 {
+                        packet.buttons
+                    } else {
+                        0
+                    };
+                    let (left_x, left_y) = if packet.packet_type & HAS_LEFT_ANALOG != 0 {
+                        (packet.left_x, packet.left_y)
+                    } else {
+                        (0, 0)
+                    };
 
-                let result = unsafe { hiddbg_bridge_apply(buttons, left_x, left_y) };
-                if result != 0 {
-                    log_line!(log_file, "Falha ao atualizar controle: {:#010x}", result);
-                }
-
-                if !active {
-                    let address = Ipv4Addr::from(source_ip.to_be_bytes());
-                    log_line!(log_file, "3DS conectado: {}:{}", address, source_port);
-                    active = true;
+                    let result = unsafe { hiddbg_bridge_apply(buttons, left_x, left_y) };
+                    if result == 0 {
+                        if !controller_active {
+                            let address = Ipv4Addr::from(source_ip.to_be_bytes());
+                            log_line!(
+                                log_file,
+                                "Controle virtual anexado sob demanda; 3DS conectado: {}:{}",
+                                address,
+                                source_port
+                            );
+                            controller_active = true;
+                        }
+                        apply_errors = 0;
+                    } else {
+                        apply_errors = apply_errors.saturating_add(1);
+                        if apply_errors == 1 || apply_errors % 60 == 0 {
+                            let stage = unsafe { hiddbg_bridge_init_stage() };
+                            log_line!(
+                                log_file,
+                                "Falha ao anexar/atualizar controle: etapa={} resultado={:#010x} ocorrências={}.",
+                                stage,
+                                result,
+                                apply_errors
+                            );
+                        }
+                        if apply_errors == 1 || apply_errors % 60 == 0 {
+                            // An initial apply can fail after the C bridge has
+                            // already attached HDLS. Always attempt cleanup,
+                            // even before controller_active becomes true.
+                            let release_result = unsafe { hiddbg_bridge_release() };
+                            if release_result == 0 {
+                                controller_active = false;
+                                idle_ticks = 0;
+                            } else {
+                                // Keep cleanup pending and retry instead of
+                                // claiming the virtual device was detached.
+                                controller_active = true;
+                                idle_ticks = 200;
+                            }
+                            log_line!(
+                                log_file,
+                                "Tentativa de liberação após falha de atualização: {:#010x}.",
+                                release_result
+                            );
+                        }
+                    }
+                } else if !waiting_for_hiddbg_logged {
+                    log_line!(
+                        log_file,
+                        "Pacote de entrada recebido; aguardando hid:dbg antes de anexar o controle."
+                    );
+                    waiting_for_hiddbg_logged = true;
                 }
 
                 packet_count = packet_count.wrapping_add(1);
@@ -382,27 +425,61 @@ pub fn main() {
                         log_line!(log_file, "Falha ao enviar ACK: {:#010x}", result);
                     }
                 }
+            } else {
+                invalid_packets = invalid_packets.saturating_add(1);
+                if invalid_packets == 1 || invalid_packets % 100 == 0 {
+                    log_line!(
+                        log_file,
+                        "Datagrama inválido ignorado: tamanho={} ocorrências={}.",
+                        received,
+                        invalid_packets
+                    );
+                }
             }
         } else if received < 0 {
-            log_line!(log_file, "Erro UDP ao receber: {}", received);
+            receive_errors = receive_errors.saturating_add(1);
+            if receive_errors == 1 || receive_errors % 200 == 0 {
+                log_line!(
+                    log_file,
+                    "Erro UDP ao receber: {} ocorrências={}.",
+                    received,
+                    receive_errors
+                );
+            }
         }
 
-        idle_ticks = idle_ticks.saturating_add(1);
-        if active && idle_ticks >= 400 {
-            let result = unsafe { hiddbg_bridge_apply(0, 0, 0) };
-            log_line!(
-                log_file,
-                "Tempo limite de entrada; controle neutralizado (resultado {:#010x}).",
-                result
-            );
-            active = false;
+        // 400 * 5 ms = 2 seconds without valid input. Release both the
+        // virtual device and HDLS work buffer, but keep hid:dbg initialized.
+        if controller_active {
+            idle_ticks = idle_ticks.saturating_add(1);
+            if idle_ticks >= 400 {
+                let result = unsafe { hiddbg_bridge_release() };
+                if result == 0 {
+                    controller_active = false;
+                    idle_ticks = 0;
+                } else {
+                    // Retry in roughly one second while keeping the receiver alive.
+                    idle_ticks = 200;
+                }
+                log_line!(
+                    log_file,
+                    "Tentativa de liberação após 2 s sem entrada: resultado={:#010x}.",
+                    result
+                );
+            }
+        } else {
+            idle_ticks = 0;
+        }
+
+        if !hiddbg_ready {
+            hiddbg_retry_ticks = hiddbg_retry_ticks.saturating_add(1);
         }
 
         diagnostic_retry_ticks = diagnostic_retry_ticks.saturating_add(1);
         if log_file.is_none() && diagnostic_retry_ticks >= 200 {
             log_file = open_diagnostic_log(&mut sd_mounted);
             if log_file.is_some() {
-                log_line!(log_file, "Log SD ficou disponivel durante o loop UDP.");
+                log_line!(log_file, "Log SD ficou disponível durante o loop UDP.");
             }
             diagnostic_retry_ticks = 0;
         }

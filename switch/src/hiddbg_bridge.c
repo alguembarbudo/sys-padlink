@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <string.h>
 
 extern int switch_bsd_last_errno(void);
 
@@ -45,17 +46,34 @@ static u32 switch_bsd_version(void) {
     return 9;
 }
 
-int32_t hiddbg_bridge_init(void) {
+int32_t switch_services_init(void) {
     Result rc;
-    SetSysFirmwareVersion firmware;
-    bool attached = false;
 
-    g_hiddbg_init_stage = 1; // SM service manager
+    if (g_sm_ready) {
+        return 0;
+    }
+
     rc = smInitialize();
     if (R_FAILED(rc)) {
         return (int32_t)rc;
     }
     g_sm_ready = true;
+    return 0;
+}
+
+int32_t hiddbg_bridge_init(void) {
+    Result rc;
+    SetSysFirmwareVersion firmware;
+
+    if (g_hiddbg_ready) {
+        return 0;
+    }
+
+    g_hiddbg_init_stage = 1; // SM service manager
+    rc = switch_services_init();
+    if (rc != 0) {
+        return rc;
+    }
 
     g_hiddbg_init_stage = 2; // system settings service
     rc = setsysInitialize();
@@ -78,12 +96,67 @@ int32_t hiddbg_bridge_init(void) {
     }
     g_hiddbg_ready = true;
 
-    g_hiddbg_init_stage = 5; // HDLS transfer-memory work buffer
-    rc = hiddbgAttachHdlsWorkBuffer(&g_session, g_work_buffer, sizeof(g_work_buffer));
-    if (R_FAILED(rc)) {
-        return (int32_t)rc;
+    // Do not create a controller during boot2. The first valid input packet
+    // will attach the HDLS work buffer and publish the virtual Pro Controller.
+    g_hiddbg_init_stage = 5; // hiddbg ready; controller not attached
+    return 0;
+}
+
+int32_t hiddbg_bridge_release(void) {
+    Result rc;
+
+    if (g_controller_ready) {
+        g_state.buttons = 0;
+        g_state.analog_stick_l.x = 0;
+        g_state.analog_stick_l.y = 0;
+        g_state.analog_stick_r.x = 0;
+        g_state.analog_stick_r.y = 0;
+        // Detaching is the definitive release operation. A failed neutral-state
+        // update must not prevent cleanup of the device and its work buffer.
+        (void)hiddbgSetHdlsState(g_controller, &g_state);
+
+        rc = hiddbgDetachHdlsVirtualDevice(g_controller);
+        if (R_FAILED(rc)) {
+            return (int32_t)rc;
+        }
+
+        g_controller_ready = false;
+        memset(&g_controller, 0, sizeof(g_controller));
     }
-    g_work_buffer_ready = true;
+
+    if (g_work_buffer_ready) {
+        rc = hiddbgReleaseHdlsWorkBuffer(g_session);
+        if (R_FAILED(rc)) {
+            return (int32_t)rc;
+        }
+
+        g_work_buffer_ready = false;
+        memset(&g_session, 0, sizeof(g_session));
+    }
+
+    g_state = (HiddbgHdlsState){0};
+    return 0;
+}
+
+static int32_t hiddbg_bridge_attach(void) {
+    Result rc;
+    bool attached = false;
+
+    if (g_controller_ready) {
+        return 0;
+    }
+    if (!g_hiddbg_ready) {
+        return -1;
+    }
+
+    if (!g_work_buffer_ready) {
+        g_hiddbg_init_stage = 6; // HDLS transfer-memory work buffer
+        rc = hiddbgAttachHdlsWorkBuffer(&g_session, g_work_buffer, sizeof(g_work_buffer));
+        if (R_FAILED(rc)) {
+            return (int32_t)rc;
+        }
+        g_work_buffer_ready = true;
+    }
 
     HiddbgHdlsDeviceInfo device = {0};
     device.deviceType = HidDeviceType_FullKey3;
@@ -93,39 +166,52 @@ int32_t hiddbg_bridge_init(void) {
     device.colorLeftGrip = RGBA8_MAXALPHA(20, 65, 150);
     device.colorRightGrip = RGBA8_MAXALPHA(20, 65, 150);
 
-    g_hiddbg_init_stage = 6; // create the virtual Pro Controller
+    g_hiddbg_init_stage = 7; // create the virtual Pro Controller
     rc = hiddbgAttachHdlsVirtualDevice(&g_controller, &device);
     if (R_FAILED(rc)) {
+        (void)hiddbg_bridge_release();
         return (int32_t)rc;
     }
     g_controller_ready = true;
 
     g_state = (HiddbgHdlsState){0};
     g_state.battery_level = 4;
-    g_state.flags = BIT(0);
+    g_state.flags = BIT(0); // IsPowered on Horizon 9.0.0+
 
-    g_hiddbg_init_stage = 7; // publish initial powered state
+    g_hiddbg_init_stage = 8; // publish initial powered state
     rc = hiddbgSetHdlsState(g_controller, &g_state);
     if (R_FAILED(rc)) {
+        (void)hiddbg_bridge_release();
         return (int32_t)rc;
     }
 
-    g_hiddbg_init_stage = 8; // ask hid:dbg to confirm the device is attached
+    g_hiddbg_init_stage = 9; // ask hid:dbg to confirm the device is attached
     rc = hiddbgIsHdlsVirtualDeviceAttached(g_session, g_controller, &attached);
     if (R_FAILED(rc)) {
+        (void)hiddbg_bridge_release();
         return (int32_t)rc;
     }
     if (!attached) {
+        (void)hiddbg_bridge_release();
         return -1;
     }
 
-    g_hiddbg_init_stage = 9; // verified
+    g_hiddbg_init_stage = 10; // verified and ready for input
     return 0;
 }
 
 int32_t hiddbg_bridge_apply(uint32_t buttons, int32_t left_x, int32_t left_y) {
-    if (!g_controller_ready) {
+    int32_t rc;
+
+    if (!g_hiddbg_ready) {
         return -1;
+    }
+
+    if (!g_controller_ready) {
+        rc = hiddbg_bridge_attach();
+        if (rc != 0) {
+            return rc;
+        }
     }
 
     g_state.buttons = buttons;
@@ -135,29 +221,16 @@ int32_t hiddbg_bridge_apply(uint32_t buttons, int32_t left_x, int32_t left_y) {
 }
 
 void hiddbg_bridge_shutdown(void) {
-    if (g_controller_ready) {
-        g_state.buttons = 0;
-        g_state.analog_stick_l.x = 0;
-        g_state.analog_stick_l.y = 0;
-        hiddbgSetHdlsState(g_controller, &g_state);
-        hiddbgDetachHdlsVirtualDevice(g_controller);
-        g_controller_ready = false;
-    }
-
-    if (g_work_buffer_ready) {
-        hiddbgReleaseHdlsWorkBuffer(g_session);
-        g_work_buffer_ready = false;
-    }
+    (void)hiddbg_bridge_release();
 
     if (g_hiddbg_ready) {
         hiddbgExit();
         g_hiddbg_ready = false;
     }
 
-    if (g_sm_ready) {
-        smExit();
-        g_sm_ready = false;
-    }
+    // Keep the global SM session alive: the independent BSD receiver
+    // also resolves bsd:s/bsd:u through the service manager.
+    g_hiddbg_init_stage = 0;
 }
 
 int32_t switch_net_init(void) {
