@@ -382,7 +382,9 @@ pub fn main() {
                                 apply_errors
                             );
                         }
-                        if controller_active {
+                        if controller_active
+                            && (apply_errors == 1 || apply_errors % 60 == 0)
+                        {
                             let release_result = unsafe { hiddbg_bridge_release() };
                             if release_result == 0 {
                                 controller_active = false;
