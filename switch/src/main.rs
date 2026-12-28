@@ -384,11 +384,17 @@ pub fn main() {
                         }
                         if controller_active {
                             let release_result = unsafe { hiddbg_bridge_release() };
-                            controller_active = false;
-                            idle_ticks = 0;
+                            if release_result == 0 {
+                                controller_active = false;
+                                idle_ticks = 0;
+                            } else {
+                                // Keep cleanup pending and retry instead of
+                                // claiming the virtual device was detached.
+                                idle_ticks = 200;
+                            }
                             log_line!(
                                 log_file,
-                                "Controle liberado após falha de atualização: {:#010x}.",
+                                "Tentativa de liberação após falha de atualização: {:#010x}.",
                                 release_result
                             );
                         }
@@ -444,11 +450,16 @@ pub fn main() {
             idle_ticks = idle_ticks.saturating_add(1);
             if idle_ticks >= 400 {
                 let result = unsafe { hiddbg_bridge_release() };
-                controller_active = false;
-                idle_ticks = 0;
+                if result == 0 {
+                    controller_active = false;
+                    idle_ticks = 0;
+                } else {
+                    // Retry in roughly one second while keeping the receiver alive.
+                    idle_ticks = 200;
+                }
                 log_line!(
                     log_file,
-                    "Controle virtual liberado após 2 s sem entrada: resultado={:#010x}.",
+                    "Tentativa de liberação após 2 s sem entrada: resultado={:#010x}.",
                     result
                 );
             }
