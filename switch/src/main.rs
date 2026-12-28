@@ -382,9 +382,10 @@ pub fn main() {
                                 apply_errors
                             );
                         }
-                        if controller_active
-                            && (apply_errors == 1 || apply_errors % 60 == 0)
-                        {
+                        if apply_errors == 1 || apply_errors % 60 == 0 {
+                            // An initial apply can fail after the C bridge has
+                            // already attached HDLS. Always attempt cleanup,
+                            // even before controller_active becomes true.
                             let release_result = unsafe { hiddbg_bridge_release() };
                             if release_result == 0 {
                                 controller_active = false;
@@ -392,6 +393,7 @@ pub fn main() {
                             } else {
                                 // Keep cleanup pending and retry instead of
                                 // claiming the virtual device was detached.
+                                controller_active = true;
                                 idle_ticks = 200;
                             }
                             log_line!(
