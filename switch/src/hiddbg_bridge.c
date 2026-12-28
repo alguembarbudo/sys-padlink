@@ -103,9 +103,7 @@ int32_t hiddbg_bridge_init(void) {
 }
 
 int32_t hiddbg_bridge_release(void) {
-    Result state_rc = 0;
-    Result detach_rc = 0;
-    Result buffer_rc = 0;
+    Result rc;
 
     if (g_controller_ready) {
         g_state.buttons = 0;
@@ -113,11 +111,13 @@ int32_t hiddbg_bridge_release(void) {
         g_state.analog_stick_l.y = 0;
         g_state.analog_stick_r.x = 0;
         g_state.analog_stick_r.y = 0;
-        state_rc = hiddbgSetHdlsState(g_controller, &g_state);
+        // Detaching is the definitive release operation. A failed neutral-state
+        // update must not prevent cleanup of the device and its work buffer.
+        (void)hiddbgSetHdlsState(g_controller, &g_state);
 
-        detach_rc = hiddbgDetachHdlsVirtualDevice(g_controller);
-        if (R_FAILED(detach_rc)) {
-            return (int32_t)detach_rc;
+        rc = hiddbgDetachHdlsVirtualDevice(g_controller);
+        if (R_FAILED(rc)) {
+            return (int32_t)rc;
         }
 
         g_controller_ready = false;
@@ -125,9 +125,9 @@ int32_t hiddbg_bridge_release(void) {
     }
 
     if (g_work_buffer_ready) {
-        buffer_rc = hiddbgReleaseHdlsWorkBuffer(g_session);
-        if (R_FAILED(buffer_rc)) {
-            return (int32_t)buffer_rc;
+        rc = hiddbgReleaseHdlsWorkBuffer(g_session);
+        if (R_FAILED(rc)) {
+            return (int32_t)rc;
         }
 
         g_work_buffer_ready = false;
@@ -135,7 +135,7 @@ int32_t hiddbg_bridge_release(void) {
     }
 
     g_state = (HiddbgHdlsState){0};
-    return R_FAILED(state_rc) ? (int32_t)state_rc : 0;
+    return 0;
 }
 
 static int32_t hiddbg_bridge_attach(void) {
