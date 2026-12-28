@@ -114,3 +114,14 @@ python tools/mock_receiver.py
 ```
 
 Mantenha o programa ativo e abra o cliente `.3dsx` no Azahar. Se a comunicação UDP do emulador alcançar a rede do host, o cliente deverá exibir o receptor encontrado e o terminal mostrará os pacotes de entrada. Se o Windows Firewall perguntar, permita a comunicação UDP na rede privada. Encerre o mock com Ctrl+C.
+
+## Evolução do receptor Rust: anexação sob demanda
+
+A branch de trabalho `rust/on-demand-hiddbg-20261228` separa o ciclo de vida da rede do ciclo de vida do controle virtual:
+
+- O processo inicializa o Service Manager antes do serviço BSD e mantém a sessão SM ativa enquanto o listener UDP estiver em uso.
+- O listener UDP permanece ativo mesmo quando `hid:dbg` ainda não está disponível; a inicialização de Hiddbg é repetida sem reiniciar a rede.
+- Inicializar `hid:dbg` não cria um controle. O buffer HDLS e o Pro Controller virtual só são anexados ao receber o primeiro pacote de entrada válido.
+- O controle e o buffer HDLS são liberados após aproximadamente dois segundos sem entrada válida; a sessão `hid:dbg` permanece pronta para uma nova anexação.
+- A mudança é uma revisão de código ainda **pendente de build e validação no Switch físico**. Não tratar esta branch como artefato aprovado.
+
