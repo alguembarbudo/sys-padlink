@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <string.h>
 
 extern int switch_bsd_last_errno(void);
 
@@ -45,6 +46,21 @@ static u32 switch_bsd_version(void) {
     return 9;
 }
 
+int32_t switch_services_init(void) {
+    Result rc;
+
+    if (g_sm_ready) {
+        return 0;
+    }
+
+    rc = smInitialize();
+    if (R_FAILED(rc)) {
+        return (int32_t)rc;
+    }
+    g_sm_ready = true;
+    return 0;
+}
+
 int32_t hiddbg_bridge_init(void) {
     Result rc;
     SetSysFirmwareVersion firmware;
@@ -54,12 +70,9 @@ int32_t hiddbg_bridge_init(void) {
     }
 
     g_hiddbg_init_stage = 1; // SM service manager
-    if (!g_sm_ready) {
-        rc = smInitialize();
-        if (R_FAILED(rc)) {
-            return (int32_t)rc;
-        }
-        g_sm_ready = true;
+    rc = switch_services_init();
+    if (rc != 0) {
+        return rc;
     }
 
     g_hiddbg_init_stage = 2; // system settings service
@@ -215,11 +228,8 @@ void hiddbg_bridge_shutdown(void) {
         g_hiddbg_ready = false;
     }
 
-    if (g_sm_ready) {
-        smExit();
-        g_sm_ready = false;
-    }
-
+    // Keep the global SM session alive: the independent BSD receiver
+    // also resolves bsd:s/bsd:u through the service manager.
     g_hiddbg_init_stage = 0;
 }
 
