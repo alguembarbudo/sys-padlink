@@ -466,3 +466,19 @@ Criar um protótipo independente em Rust para usar o Nintendo 3DS como controle 
 - Conclusão: timestamp e hash confirmam que o artefato inspecionado foi gerado após o build das 19:24, e não é o arquivo antigo das 19:03. O build e a inspeção já haviam terminado com códigos 0 na saída anterior.
 - Nota: a primeira linha do comando de timestamp continha um caractere invisível/extra antes da atribuição de `repo`; o shell manteve a variável correta da sessão anterior, como demonstrado pelos caminhos absolutos e timestamps retornados.
 - Teste físico no Switch continua pendente.
+
+## 2026-12-28 — receptor Rust com rede independente e controle sob demanda
+
+- Criada a branch isolada `rust/on-demand-hiddbg-20261228` a partir de `prototype/3dswitch-rust`; `main` e a branch-base não foram alteradas.
+- Revisão do estado anterior: o receiver tentava inicializar `hid:dbg`, anexar o buffer HDLS e criar o controle virtual antes de abrir UDP. Se essa inicialização falhasse, o processo podia retornar sem disponibilizar a descoberta de rede.
+- `switch/src/hiddbg_bridge.c`: separado o bootstrap do Service Manager da inicialização de `hid:dbg`; a sessão SM permanece ativa porque a implementação BSD freestanding resolve `bsd:s`/ `bsd:u` por meio dela.
+- `hiddbg_bridge_init()` agora prepara apenas o serviço `hid:dbg`; a anexação do buffer HDLS e do Pro Controller foi movida para o caminho de primeira entrada, em `hiddbg_bridge_apply()`.
+- Adicionada `hiddbg_bridge_release()`: neutraliza o estado, destaca o dispositivo e libera o work buffer sem encerrar `hid:dbg`. A limpeza de falhas parciais tenta liberar recursos antes de uma nova tentativa.
+- `switch/src/main.rs`: o processo inicializa SM, sobe o listener UDP e só então tenta `hid:dbg` em intervalos aproximados de um segundo. A descoberta continua respondendo enquanto Hiddbg está indisponível.
+- O primeiro pacote válido aciona a anexação do controle. O controle e o work buffer são liberados após aproximadamente 2 segundos sem entrada; ACKs continuam sendo enviados a cada 12 pacotes válidos.
+- Incluído `<string.h>` explicitamente no bridge para as chamadas `memset`.
+- Revisão estática adicional confirmou que o BSD freestanding usa `smGetServiceWrapper`, por isso SM precisa estar ativo antes de `switch_net_init()` e não pode ser encerrado em cada falha transitória de Hiddbg.
+- Commits desta branch: `b197a63` (primeira separação do bridge), `c4deb63` (loop UDP independente e anexação sob demanda), `80f5f68` (sessão SM mantida durante retries), `3bec283` (SM inicializado antes do BSD).
+- **Validação:** revisão estática remota concluída. Este ambiente não dispõe de `cargo`, `rustc` nem acesso de rede para clonar e compilar; nenhum build, inspeção NSP ou teste em hardware foi declarado para esta alteração.
+- **Próximos testes locais:** `cargo test -p dswitch-protocol`; `cargo nx build -p dswitch-switch --release` a partir de `switch/`; executar `python tools/inspect_nsp.py target/aarch64-nintendo-switch-freestanding/release/dswitch-switch.nsp`; depois testar boot2, resposta UDP de descoberta sem controle anexado, anexação ao primeiro pacote, liberação após 2 s e anexação novamente após novo pacote.
+
